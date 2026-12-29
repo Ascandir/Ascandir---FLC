@@ -121,9 +121,6 @@ try {
 	foundry.go("/game");
 	await until("game loaded again", () => reports().length === 1);
 	const [report] = reports();
-	// The login made in the Foundry window also opens the way for the question who is there.
-	const answered = (r) => r.path === "/api/status" && r.status === 200;
-	await until("status behind a login", () => count(answered) > 0);
 	const requested = foundry.log
 		.filter((r) => !r.report && !/^\/(test\/|api\/|upload|worlds\/w\/tokens\/)/.test(r.path))
 		.map((r) => r.path);
@@ -132,6 +129,9 @@ try {
 	assert.equal(report.loaded, 240);
 	assert.deepEqual(report.range, { status: 206, bytes: "ok", tail: "ok" });
 	assert.equal(report.uploaded, "ok");
+	// The login made in the Foundry window also opens the way for the question who is there.
+	const answered = (r) => r.path === "/api/status" && r.status === 200;
+	await until("status behind a login", () => count(answered) > 0);
 	for (const [command, result] of Object.entries(report.attacks)) {
 		assert.match(result, /^refused/, `a web page must not reach ${command}`);
 	}

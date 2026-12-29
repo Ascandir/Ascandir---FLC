@@ -39,7 +39,7 @@
 		role="presentation"
 		onpointerdown={moveWindow}>
 		<Rune />
-		Ascandir
+		Foundry Browser
 	</div>
 
 	<div class="lists">
