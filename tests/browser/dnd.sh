@@ -1,0 +1,21 @@
+cd tests/browser
+openbox & node dnd-server.mjs &
+sleep 1
+/usr/bin/ascandir-flc --join http://127.0.0.1:30123/join 2>/dev/null &
+sleep 12
+TOP=$(xdotool search --name '^Foundry VTT' | tail -1)
+echo "TOP $TOP"; xwininfo -id $TOP -tree
+for w in $TOP $(xwininfo -id $TOP -tree | grep -oE '^ +0x[0-9a-f]+'); do echo "== $w"; xprop -id $w | grep -E 'Xdnd|WM_CLASS|WM_STATE\(|_NET_WM_PID'; done
+CHILD=$(xwininfo -id $TOP -children | grep -oE '^ +0x[0-9a-f]+' | head -1 | tr -d ' ')
+try() {
+  echo "### $1"; python3 $2 covers/wald.webp 2>/dev/null & P=$!; sleep 3
+  xdotool mousemove 60 30 mousedown 1
+  for i in $(seq 1 20); do sleep .06; xdotool mousemove $((60+i*37)) $((30+i*25)); done
+  sleep 1; xdotool mouseup 1; sleep 3; kill $P; sleep 1
+}
+try "gtk, unveraendert" drag-source.py
+try "qt, unveraendert" drag-qt.py
+for c in $(xwininfo -id $TOP -tree | grep -oE '^ +0x[0-9a-f]+' | head -4); do
+  python3 proxy.py $TOP $c; try "gtk, proxy auf $c" drag-source.py
+done
+try "qt, letzter proxy" drag-qt.py

@@ -1,0 +1,28 @@
+name: dnd
+on:
+  push:
+    branches: [dnd]
+jobs:
+  dnd:
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    container:
+      image: archlinux:latest
+      options: --privileged
+    steps:
+      - run: |
+          pacman -Syu --noconfirm --needed nodejs xorg-server-xvfb xorg-xwininfo xorg-xprop imagemagick ttf-dejavu dbus git openbox xdotool gtk3 python-gobject python-xlib python-pyqt6 gtk4 nss alsa-lib libcups libxcomposite libxdamage libxrandr libxkbcommon mesa > /dev/null
+          useradd -m builder
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux
+          path: in
+          run-id: 52542042209
+          github-token: ${{ github.token }}
+      - run: |
+          bsdtar -xOf in/Ascandir-FLC-amd64.deb 'data.tar*' | bsdtar -xf - -C /
+          chown -R builder .
+          runuser -u builder -- dbus-run-session -- xvfb-run -a -s "-screen 0 1600x1000x24" bash tests/browser/dnd.sh 2>&1 | grep -v -i -E 'portal|dbus'

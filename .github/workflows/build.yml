@@ -5,6 +5,7 @@ name: Build
 # Versionsnummer, wird auf main danach ein Release veröffentlicht.
 on:
   push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
