@@ -4,14 +4,13 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { geometry, mouse, screenshot, wait, windowId, windows } from "./desktop.mjs";
 import { startFoundry } from "./foundry.mjs";
 
 const [program, data] = process.argv.slice(2);
 const here = new URL(".", import.meta.url).pathname;
-const windows = process.platform === "win32";
 const foundry = await startFoundry({ port: 30123, latency: 40, remoteControlled: true });
 const code = 60 * 6;
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 mkdirSync(data, { recursive: true });
 const server = { id: "test", label: "Testrunde", url: foundry.url, order: 0 };
@@ -43,25 +42,9 @@ async function until(what, test, seconds = 90) {
 	throw new Error(`Not reached: ${what}`);
 }
 
-const mouse = (...args) => execFileSync("xdotool", args.map(String));
-
-/** Position and size of a window without the frame around it. */
-function geometry(name) {
-	const id = String(execFileSync("xdotool", ["search", "--onlyvisible", "--name", name]))
-		.trim()
-		.split("\n")
-		.at(-1);
-	const values = String(execFileSync("xdotool", ["getwindowgeometry", "--shell", id]));
-	const read = (key) => Number(values.match(new RegExp(`${key}=(-?\\d+)`))[1]);
-	return { x: read("X"), y: read("Y"), width: read("WIDTH"), height: read("HEIGHT") };
-}
-
 /** Whether the desktop can tell which program a window belongs to. */
 function checkIdentity(name) {
-	const id = String(execFileSync("xdotool", ["search", "--onlyvisible", "--name", name]))
-		.trim()
-		.split("\n")
-		.at(-1);
+	const id = windowId(name);
 	const names = ["WM_CLASS", "_KDE_NET_WM_DESKTOP_FILE", "_GTK_APPLICATION_ID"];
 	const properties = String(execFileSync("xprop", ["-id", id, ...names]));
 	console.log(properties);
@@ -75,10 +58,7 @@ function checkIdentity(name) {
 
 /** Whether Chromium's window is inside the window, in full size. */
 function hasBrowser(name) {
-	const id = String(execFileSync("xdotool", ["search", "--onlyvisible", "--name", name]))
-		.trim()
-		.split("\n")
-		.at(-1);
+	const id = windowId(name);
 	const tree = String(execFileSync("xwininfo", ["-id", id, "-tree"]));
 	return tree.split("\n").filter((line) => /0x\w+ .* \d{3,}x\d{3,}\+/.test(line)).length >= 2;
 }
@@ -99,20 +79,6 @@ async function drag([fromX, fromY], [toX, toY]) {
 	}
 	await wait(700);
 	mouse("mouseup", 1);
-}
-
-/** Saves the screen, and prints it so that it can be looked at from the log alone. */
-function screenshot(name) {
-	const file = `shots/${name}.jpg`;
-	try {
-		if (windows) {
-			const script = `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.SystemInformation]::VirtualScreen; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size); $i.Save("$PWD\\shots\\${name}.jpg",[System.Drawing.Imaging.ImageFormat]::Jpeg)`;
-			execFileSync("powershell", ["-Command", script]);
-		} else execFileSync("import", ["-window", "root", "-quality", "70", file]);
-		console.log(`SHOT ${name} ${readFileSync(file).toString("base64")}`);
-	} catch (error) {
-		console.error("no screenshot:", error.message);
-	}
 }
 
 try {

@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.2.0
+
+- **Updates in der App:** Gibt es eine neue Version, steht bei „Einstellungen“ ein Hinweis. „Jetzt aktualisieren“ lädt und installiert sie und startet die App neu. Unter CachyOS fragt dabei das System nach deinem Passwort.
+- Unter „Einstellungen“, ganz unten, lässt sich jederzeit nach Updates suchen.
+- Vor dem Installieren wird geprüft, ob die Datei genau die ist, die auf GitHub veröffentlicht wurde.
+
 ## 0.1.1
 
 - **CachyOS/Linux:** Offene Fenster zeigen das Ascandir-Symbol in der Taskleiste, und die App lässt sich dort anheften.

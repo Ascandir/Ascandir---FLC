@@ -83,6 +83,7 @@ export async function startFoundry({
 			["cache_stats", {}],
 			["cache_open_folder", {}],
 			["data_directory", {}],
+			["update_install", { progress: "__CHANNEL__:2" }],
 			["plugin:shell|spawn", { program: "node", args: ["-v"], options: {}, onEvent: "__CHANNEL__:1" }],
 			["plugin:store|load", { path: "servers.json", options: {} }]
 		]) {

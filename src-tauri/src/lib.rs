@@ -2,6 +2,7 @@ mod cache;
 mod downloads;
 mod paths;
 mod status;
+mod update;
 #[cfg(target_os = "linux")]
 mod x11_bridge;
 
@@ -265,6 +266,7 @@ pub fn run() {
             for directory in [paths::data(app)?, paths::files(app)?] {
                 paths::protect(&directory);
             }
+            update::clean_up(app);
             app.manage(cache::FileCache::new(paths::files(app)?));
             open_main_window(app)?;
             #[cfg(target_os = "linux")]
@@ -278,6 +280,8 @@ pub fn run() {
             data_directory,
             startup_server,
             status::server_status,
+            update::update_check,
+            update::update_install,
             #[cfg(target_os = "linux")]
             move_or_resize,
             cache::cache_stats,

@@ -32,8 +32,7 @@
 	const confirmDelete = createConfirm<{ label: string }>();
 
 	onMount(() => {
-		void update.check();
-		const stops = [cache.watch(), statuses.watch()];
+		const stops = [update.watch(), cache.watch(), statuses.watch()];
 		return () => stops.forEach((stop) => stop());
 	});
 

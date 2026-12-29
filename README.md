@@ -22,6 +22,12 @@ Entfernen: `sudo pacman -R ascandir-flc`
 
 **Andere Linux-Systeme:** `.deb` oder `.AppImage`.
 
+## Updates
+
+Die App sucht beim Start und danach alle 6 Stunden nach einer neuen Version. Gibt es eine, steht „Update“ neben „Einstellungen“. „Jetzt aktualisieren“ lädt sie, installiert sie und startet die App neu. Server, Einstellungen, Anmeldungen und gespeicherte Dateien bleiben.
+
+Unter CachyOS installiert pacman das Paket, deshalb fragt das System nach deinem Passwort. Die `.deb`- und `.AppImage`-Fassung führen stattdessen zur Download-Seite.
+
 ## Was gespeichert wird
 
 - Alles, was Foundry vom Server lädt: Bilder, Karten, Videos, Musik, Schriften, Module, Systeme.
@@ -42,6 +48,7 @@ Läuft Foundry hinter einem Cloudflare-Tunnel mit Anmeldung (etwa über Discord)
 - Foundry-Seiten können keine Programmbefehle aufrufen, keine Dateien lesen und keine Einträge im Speicher ändern. Ein Test prüft das bei jedem Bau an der fertigen App.
 - Gespeicherte Dateien gelten nur für den Server, von dem sie kommen.
 - Keine Statistik, keine Konten. Das Programm fragt nur bei GitHub, ob es eine neue Version gibt.
+- Updates kommen nur von diesem GitHub-Projekt, über eine verschlüsselte Verbindung und nur mit passender Prüfsumme. Installiert wird nie ohne deinen Klick. Der Teil, der unter CachyOS mit Administratorrechten läuft (`packaging/install-update`), prüft die Datei selbst noch einmal und nimmt keine älteren Versionen an. Eine eigene Signatur haben die Pakete nicht: Wer das GitHub-Konto übernimmt, könnte auch Updates veröffentlichen.
 - Passwörter in der Serverliste liegen wie im Original unverschlüsselt auf dem PC.
 - Unter Linux ist Chromium eingebaut. Sicherheitsupdates dafür kommen nur mit einer neuen Version dieses Programms, also Update-Hinweise bitte ernst nehmen. Unter Windows aktualisiert sich die Engine (WebView2) selbst.
 

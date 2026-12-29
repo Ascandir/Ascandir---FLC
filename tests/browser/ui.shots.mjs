@@ -117,6 +117,12 @@ function mock({ empty, selected, covers }) {
 					};
 					return { state: "online", details };
 				}
+				case "update_check":
+					return window.latest ?? null;
+				case "update_install":
+					if (window.latest.fails) throw "Das Herunterladen ist gescheitert (Verbindung verloren).";
+					window.calls.progress = args.progress;
+					return new Promise(() => {});
 				case "data_directory":
 					return "/data";
 				case "plugin:path|join":
@@ -135,13 +141,6 @@ function mock({ empty, selected, covers }) {
 			}
 		}
 	};
-	const original = window.fetch;
-	window.fetch = async (url, options) => {
-		const text = String(url);
-		if (text.includes("api.github.com"))
-			return new Response(JSON.stringify({ tag_name: window.latest ?? "v0.1.0", html_url: "#" }));
-		return original(url, options);
-	};
 }
 
 const browser = await chromium.launch();
@@ -159,7 +158,7 @@ const shot = async (
 	page.on("pageerror", (error) => console.error(name, error.message));
 	page.on("console", (m) => m.type() === "error" && console.error(name, m.text()));
 	await page.addInitScript(mock, { empty, selected, covers });
-	if (latest) await page.addInitScript((tag) => (window.latest = tag), latest);
+	if (latest) await page.addInitScript((release) => (window.latest = release), latest);
 	await page.goto(`http://127.0.0.1:${server.address().port}/`);
 	await page.waitForTimeout(700);
 	await act?.(page);
@@ -178,6 +177,27 @@ await shot("6-bearbeiten", { act: press("Bearbeiten") });
 await shot("7-leer", { empty: true });
 await shot("8-weiss-lang-klein", { selected: "d", size: [820, 560] });
 await shot("9-gross", { size: [1920, 1080] });
-await shot("10-update", { latest: "v9.0.0", act: press("Einstellungen"), size: [1040, 1700] });
+const latest = {
+	version: "9.0.0",
+	notes:
+		"- **Updates in der App:** Ein Klick lädt und installiert die neue Version.\n- Neue Fassung von Chromium mit Sicherheitsupdates.",
+	url: "#",
+	size: 144258767
+};
+const settings = { act: press("Einstellungen"), size: [1040, 1900] };
+await shot("10-update", { ...settings, latest });
+await shot("11-update-von-hand", {
+	...settings,
+	latest: { ...latest, size: null },
+	size: [1040, 680]
+});
+const install = (step) => async (page) => {
+	await press("Einstellungen")(page);
+	await press("Jetzt aktualisieren")(page);
+	if (step) await page.evaluate((message) => window.calls.progress.onmessage(message), step);
+};
+await shot("12-update-laedt", { latest, act: install({ step: "loading", bytes: 61e6 }) });
+await shot("13-update-installiert", { latest, act: install({ step: "installing" }) });
+await shot("14-update-fehler", { latest: { ...latest, fails: true }, act: install() });
 await browser.close();
 server.close();

@@ -87,7 +87,7 @@ jobs:
         run: |
           version=$(node -p 'require("./src-tauri/tauri.conf.json").version')
           mkdir pkg out
-          cp packaging/PKGBUILD LICENSE.md pkg/
+          cp packaging/* LICENSE.md pkg/
           cp in/Ascandir-FLC-amd64.deb pkg/ascandir-flc.deb
           sed -i "s/^pkgver=.*/pkgver=$version/" pkg/PKGBUILD
           chown -R builder pkg
@@ -107,6 +107,36 @@ jobs:
           mkdir -p shots
           chown -R builder .
           runuser -u builder -- dbus-run-session -- xvfb-run -a -s "-screen 0 1600x1000x24" node tests/browser/app.test.mjs "$binary" /home/builder/.local/share/com.ascandir.flc
+      - name: Update ausprobieren
+        run: |
+          # Dasselbe Paket als neuere Version, angeboten von einem nachgebauten GitHub.
+          sed -i "s/^pkgver=.*/pkgver=9.9.9/" pkg/PKGBUILD
+          (cd pkg && PKGEXT=.pkg.tar runuser -u builder -- makepkg -df --noconfirm > /dev/null)
+          mkdir fake cert
+          bsdtar --zstd -cf fake/Ascandir-FLC-CachyOS-x86_64.pkg.tar.zst "@$(ls pkg/ascandir-flc-9.9.9-*.pkg.tar)"
+          tests/browser/certificate.sh cert
+          trust anchor cert/ca.pem
+          cp /etc/hosts hosts
+          echo "127.0.0.1 github.com api.github.com objects.githubusercontent.com" >> /etc/hosts
+          node tests/browser/github.mjs 9.9.9 fake/*.zst cert/cert.pem cert/key.pem &
+          sleep 2
+
+          # Statt der Passwortabfrage, für die hier niemand da ist.
+          echo 'polkit.addRule(function (action, subject) { if (action.id == "com.ascandir.flc.update" && subject.user == "builder") return polkit.Result.YES; });' > /etc/polkit-1/rules.d/00-test.rules
+          mkdir -p /run/dbus
+          dbus-daemon --system --fork
+          /usr/lib/polkit-1/polkitd --no-debug &
+          sleep 2
+
+          helper=/usr/lib/ascandir-flc-update/install-update
+          if echo "etwas anderes" | runuser -u builder -- pkexec $helper 9.9.9; then exit 1; fi
+          binary=$(pacman -Qlq ascandir-flc | grep -E '^/usr/bin/.+' | head -1)
+          runuser -u builder -- dbus-run-session -- xvfb-run -a -s "-screen 0 1600x1000x24" node tests/browser/update.test.mjs "$binary" 9.9.9
+          pacman -Qk ascandir-flc
+          hidden=$(find /usr/share/applications /usr/share/icons/hicolor /usr/lib/ascandir-flc* ! -perm -o=r)
+          if [ -n "$hidden" ]; then echo "nicht lesbar: $hidden"; exit 1; fi
+          test -s /home/builder/.local/share/com.ascandir.flc/servers.json
+          cat hosts > /etc/hosts
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -148,6 +178,28 @@ jobs:
           Get-ChildItem 'D:\Spiele\Ascandir FLC\data'
           if (Test-Path "$env:APPDATA\com.ascandir.flc") { Get-ChildItem -Recurse "$env:APPDATA\com.ascandir.flc" }
           if (Test-Path "$env:LOCALAPPDATA\com.ascandir.flc") { Get-ChildItem -Recurse "$env:LOCALAPPDATA\com.ascandir.flc" }
+      - name: Update ausprobieren
+        shell: pwsh
+        run: |
+          # Dasselbe Programm als neuere Version, angeboten von einem nachgebauten GitHub.
+          '{ "version": "9.9.9" }' | Set-Content newer.json
+          bunx tauri bundle --bundles nsis --config newer.json
+          if ($LASTEXITCODE) { exit 1 }
+          mkdir fake, cert | Out-Null
+          Copy-Item src-tauri/target/release/bundle/nsis/*9.9.9*.exe fake/Ascandir-FLC-Windows-Setup.exe
+          bash tests/browser/certificate.sh cert
+          Import-Certificate cert/ca.pem -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+          $hosts = "$env:SystemRoot\System32\drivers\etc\hosts"
+          Copy-Item $hosts hosts
+          Add-Content $hosts "`n127.0.0.1 github.com api.github.com objects.githubusercontent.com"
+          Start-Process -NoNewWindow node -ArgumentList 'tests/browser/github.mjs 9.9.9 fake/Ascandir-FLC-Windows-Setup.exe cert/cert.pem cert/key.pem'
+          Start-Sleep 3
+          $exe = Get-ChildItem 'D:\Spiele\Ascandir FLC\*.exe' | Where-Object Name -NotLike 'unins*' | Select-Object -First 1
+          node tests/browser/update.test.mjs $exe.FullName 9.9.9
+          $failed = $LASTEXITCODE
+          Copy-Item hosts $hosts
+          Get-ChildItem 'D:\Spiele\Ascandir FLC', 'D:\Spiele\Ascandir FLC\data'
+          if ($failed -or -not (Test-Path 'D:\Spiele\Ascandir FLC\data\servers.json')) { exit 1 }
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -183,4 +235,7 @@ jobs:
             exit 0
           fi
           awk -v v="## $version" '$0 == v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
+          # Damit prüft der Updater, was er installiert.
+          (cd out && sha256sum -- *) > SHA256SUMS
+          mv SHA256SUMS out/
           gh release create "v$version" out/* --title "Ascandir FLC $version" --notes-file notes.md --target "$GITHUB_SHA"

@@ -1,0 +1,34 @@
+#!/bin/bash -p
+# Installs an update of Ascandir FLC as root: `pkexec install-update <version> < package`.
+#
+# The caller is not trusted. Whatever comes in is only installed when it is, bit for bit, the
+# package published on GitHub under that version, and when that is newer than the installed one.
+export PATH=/usr/bin LC_ALL=C
+set -euo pipefail
+umask 077
+
+name=Ascandir-FLC-CachyOS-x86_64.pkg.tar.zst
+version=${1-}
+if ! [[ $version =~ ^[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}$ ]]; then
+	echo "ungültige Versionsnummer" >&2
+	exit 1
+fi
+read -r _ installed < <(pacman -Q ascandir-flc)
+if (($(vercmp "$version" "${installed%-*}") <= 0)); then
+	echo "Version $version ist nicht neuer als $installed" >&2
+	exit 1
+fi
+
+# Not /tmp, which is in memory. No one else can get at the file in there.
+directory=$(mktemp -d /var/tmp/ascandir-flc.XXXXXXXXXX)
+trap 'rm -rf "$directory"' EXIT
+cd "$directory"
+head -c 1G > "$name"
+curl -q -fsSL --proto '=https' --proto-redir '=https' --max-time 60 --max-filesize 100000 -o SHA256SUMS \
+	"https://github.com/Ascandir/Ascandir---FLC/releases/download/v$version/SHA256SUMS"
+if ! grep -E "^[0-9a-f]{64}  $name\$" SHA256SUMS | sha256sum --check --strict --status; then
+	echo "die Datei stimmt nicht mit der auf GitHub überein" >&2
+	exit 1
+fi
+umask 022
+pacman -U --noconfirm "$name"

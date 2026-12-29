@@ -14,6 +14,7 @@
 	} from "@ui-sdk/svelte/dialog";
 	import { Switch, SwitchThumb } from "@ui-sdk/svelte/switch";
 
+	import UpdateCard from "#lib/components/UpdateCard.svelte";
 	import Alert from "#lib/components/ui/Alert.svelte";
 	import ConfirmDelete from "#lib/components/ui/ConfirmDelete.svelte";
 	import { cache, formatBytes, type StoredServer } from "#lib/scripts/cache.svelte.js";
@@ -86,17 +87,7 @@
 <div class="settings">
 	<h1>Einstellungen</h1>
 
-	{#if update.latest}
-		{const { version, url } = $derived(update.latest)}
-		<div class="update">
-			<p>Version {version} ist da. Sie kann auch Sicherheitsupdates enthalten.</p>
-			<Button
-				data-variant="solid"
-				onclick={() => openUrl(url)}>
-				Herunterladen
-			</Button>
-		</div>
-	{/if}
+	<UpdateCard />
 
 	<section aria-labelledby="loading-heading">
 		<h2 id="loading-heading">Schneller laden</h2>
@@ -230,8 +221,42 @@
 		</dl>
 	</section>
 
+	<section aria-labelledby="version-heading">
+		<h2 id="version-heading">Version</h2>
+		<div class="rows">
+			<div class="row">
+				<span>
+					Ascandir FLC {update.version}
+					<small role="status">
+						{#if update.latest}
+							Version {update.latest.version} steht bereit, siehe ganz oben.
+						{:else if update.checking}
+							Sucht nach Updates
+						{:else if update.checked}
+							Das ist die neueste Version.
+						{:else}
+							Sucht beim Start und alle 6 Stunden nach Updates.
+						{/if}
+					</small>
+				</span>
+				<Button
+					disabled={update.checking || !!update.progress}
+					onclick={() => update.check(true)}>
+					Nach Updates suchen
+				</Button>
+			</div>
+		</div>
+		{#if update.error && !update.latest}
+			<Alert
+				variant="destructive"
+				icon={TriangleAlertIcon}>
+				{update.error}
+			</Alert>
+		{/if}
+	</section>
+
 	<p class="note about">
-		Ascandir FLC {update.version}, nach dem Foundry Lightweight Client von phenomen.
+		Nach dem Foundry Lightweight Client von phenomen.
 		<button
 			type="button"
 			class="link"
@@ -296,18 +321,11 @@
 		gap: 0.75rem;
 	}
 
-	.title,
-	.update {
+	.title {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: 1rem;
-	}
-
-	.update {
-		padding: 0.875rem 1rem;
-		border: 1px solid var(--accent);
-		border-radius: var(--radius-panel);
 	}
 
 	.rows {
