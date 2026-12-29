@@ -1,6 +1,7 @@
 mod cache;
 mod downloads;
 mod paths;
+mod status;
 #[cfg(target_os = "linux")]
 mod x11_bridge;
 
@@ -170,28 +171,6 @@ fn move_or_resize(window: tauri::WebviewWindow, direction: u8) -> Result<(), Str
         .map_err(|e| e.to_string())
 }
 
-/// What a Foundry server says about itself. Asked from here, as the browser would want the user's
-/// permission for every server in the home network.
-#[tauri::command(async)]
-fn server_status(url: String) -> Result<serde_json::Value, String> {
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(std::time::Duration::from_secs(8)))
-        .build()
-        .into();
-    agent
-        .get(&url)
-        .header("Accept", "application/json")
-        .call()
-        .and_then(|mut response| {
-            response
-                .body_mut()
-                .with_config()
-                .limit(64 * 1024)
-                .read_json()
-        })
-        .map_err(|e| e.to_string())
-}
-
 /// The server to open right away: `--join <name or URL>`, for shortcuts to a campaign.
 #[tauri::command]
 fn startup_server() -> Option<String> {
@@ -295,7 +274,7 @@ pub fn run() {
             write_text_file,
             data_directory,
             startup_server,
-            server_status,
+            status::server_status,
             #[cfg(target_os = "linux")]
             move_or_resize,
             cache::cache_stats,

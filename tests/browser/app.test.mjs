@@ -121,6 +121,9 @@ try {
 	foundry.go("/game");
 	await until("game loaded again", () => reports().length === 1);
 	const [report] = reports();
+	// The login made in the Foundry window also opens the way for the question who is there.
+	const answered = (r) => r.path === "/api/status" && r.status === 200;
+	await until("status behind a login", () => count(answered) > 0);
 	const requested = foundry.log
 		.filter((r) => !r.report && !/^\/(test\/|api\/|upload|worlds\/w\/tokens\/)/.test(r.path))
 		.map((r) => r.path);
@@ -196,7 +199,6 @@ try {
 	launch();
 	await wait(10000);
 	assert.equal(exited, false);
-	assert.ok(count((r) => r.path === "/api/status") > 0, "asks for the status");
 	screenshot("2-start");
 
 	// Windows used to stay black now and then.
@@ -242,9 +244,10 @@ try {
 		};
 		await click(73);
 		console.log("maximized:", geometry(name));
-		assert.ok(geometry(name).width > 1500, "can be maximized");
+		const [screenWidth] = String(execFileSync("xdotool", ["getdisplaygeometry"])).split(" ");
+		assert.equal(geometry(name).width, Number(screenWidth), "can be maximized");
 		await click(73);
-		assert.ok(geometry(name).width < 1500, "can be restored");
+		assert.equal(geometry(name).width, resized.width, "can be restored");
 		await click(33);
 		await until("closed", () => exited, 10).catch((error) => {
 			if (!exited) throw error;

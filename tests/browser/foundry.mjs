@@ -135,12 +135,15 @@ export async function startFoundry({
 				next = undefined;
 				return;
 			}
+			// Behind Cloudflare Access: without the login cookie there is only the way to the login.
 			if (path === "/api/status") {
-				log.push({ path, status: 200 });
-				response.writeHead(200, {
-					"content-type": "application/json",
-					"access-control-allow-origin": "*"
-				});
+				const status = request.headers.cookie?.includes("CF_Authorization=valid") ? 200 : 302;
+				log.push({ path, status });
+				if (status === 302) {
+					response.writeHead(302, { location: "https://team.cloudflareaccess.com/login" });
+					return response.end();
+				}
+				response.writeHead(200, { "content-type": "application/json" });
 				return response.end('{"active":true,"version":"14.365","system":"dnd5e","users":4}');
 			}
 			if (path === "/upload" && request.method === "POST") {
@@ -168,7 +171,10 @@ export async function startFoundry({
 			if (page) {
 				log.push({ path, status: 200 });
 				return response
-					.writeHead(200, { "content-type": "text/html" })
+					.writeHead(200, {
+						"content-type": "text/html",
+						"set-cookie": "CF_Authorization=valid; Path=/; Max-Age=3600; HttpOnly"
+					})
 					.end(remoteControlled ? page + remote + (path === "/game" ? report : "") : page);
 			}
 			const file = files.get(path);

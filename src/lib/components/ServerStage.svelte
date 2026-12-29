@@ -91,6 +91,8 @@
 						<RefreshCwIcon aria-hidden="true" />
 						Erneut prüfen
 					</Button>
+				{:else if status.reachability === "login"}
+					Anmeldung nötig, danach siehst du hier, wer da ist
 				{:else if status.details?.partner}
 					Bei {status.details.partner}
 				{:else}

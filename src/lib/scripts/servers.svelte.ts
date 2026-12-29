@@ -83,7 +83,8 @@ export function updateServer(data: Server) {
 	return result;
 }
 
-export async function getServerStatus(url: string) {
+/** Undefined if the server does not answer, `login` if something in front of it wants a login. */
+export async function getServerStatus(url: string): Promise<ServerStatus | "login" | undefined> {
 	const partner = PARTNERS.find((p) => url.includes(p.url))?.name;
 
 	if (partner) return { partner: partner };
@@ -108,7 +109,13 @@ export async function getServerStatus(url: string) {
 		statusUrl = `${cleanUrl}/api/status`;
 	}
 
-	const parsed = statusSchema.safeParse(await invoke("server_status", { url: statusUrl }));
+	const answer = await invoke<{ state: "online"; details: unknown } | { state: "login" }>(
+		"server_status",
+		{ url: statusUrl }
+	);
+	if (answer.state === "login") return "login";
+
+	const parsed = statusSchema.safeParse(answer.details);
 
 	return parsed.success ? parsed.data : undefined;
 }

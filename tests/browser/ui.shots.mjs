@@ -107,13 +107,15 @@ function mock({ empty, selected, covers }) {
 					return false;
 				case "server_status": {
 					if (args.url.includes("192.168")) throw new Error("offline");
+					if (args.url.includes("d.example")) return { state: "login" };
 					const pf = args.url.includes("pf1");
-					return {
+					const details = {
 						active: true,
 						version: pf ? "13.351" : "14.365",
 						system: pf ? "pf1" : "dnd5e",
 						users: pf ? 0 : 4
 					};
+					return { state: "online", details };
 				}
 				case "data_directory":
 					return "/data";

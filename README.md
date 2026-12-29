@@ -33,6 +33,10 @@ Nicht gespeichert wird die Welt selbst (Werte, Chat, Positionen). Die ändert si
 
 Unter CachyOS liegen die Dateien in `~/.cache/com.ascandir.flc/foundry-files`. Unter „Einstellungen“ siehst du die Größe und kannst sie begrenzen oder löschen.
 
+## Server hinter Cloudflare Access
+
+Läuft Foundry hinter einem Cloudflare-Tunnel mit Anmeldung (etwa über Discord), nutzt die Anzeige von Online-Status und Spielerzahl deine Anmeldung aus dem Foundry-Fenster. Ist sie abgelaufen, steht dort „Anmeldung nötig“. Ob der Server läuft, verrät Cloudflare ohne Anmeldung nicht.
+
 ## Sicherheit
 
 - Foundry-Seiten können keine Programmbefehle aufrufen, keine Dateien lesen und keine Einträge im Speicher ändern. Ein Test prüft das bei jedem Bau an der fertigen App.

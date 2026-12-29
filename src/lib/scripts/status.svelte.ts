@@ -2,7 +2,7 @@ import { SvelteMap } from "svelte/reactivity";
 
 import { getServerStatus, servers, type ServerStatus } from "#lib/scripts/servers.svelte.js";
 
-export type Reachability = "checking" | "online" | "offline";
+export type Reachability = "checking" | "online" | "login" | "offline";
 
 interface Known {
 	reachability: Reachability;
@@ -33,14 +33,18 @@ class Statuses {
 	}
 
 	async check(url: string) {
-		let details: ServerStatus | undefined;
+		let answer: ServerStatus | "login" | undefined;
 		try {
-			details = await getServerStatus(url);
+			answer = await getServerStatus(url);
 		} catch {
 			// Not reachable.
 		}
-		const online = Boolean(details?.partner || details?.version);
-		this.#known.set(url, { reachability: online ? "online" : "offline", details });
+		if (answer === "login") {
+			this.#known.set(url, { reachability: "login" });
+			return;
+		}
+		const online = Boolean(answer?.partner || answer?.version);
+		this.#known.set(url, { reachability: online ? "online" : "offline", details: answer });
 	}
 
 	/** Checks all servers regularly while the window is visible. Returns a function to stop. */
