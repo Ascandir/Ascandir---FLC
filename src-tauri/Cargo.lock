@@ -129,6 +129,7 @@ dependencies = [
  "cef",
  "flc-cache",
  "gdk4-x11",
+ "libc",
  "rand 0.10.5",
  "raw-window-handle",
  "serde",

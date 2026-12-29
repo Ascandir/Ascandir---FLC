@@ -265,6 +265,9 @@ pub fn run() {
         }
     }
 
+    #[cfg(target_os = "linux")]
+    x11_bridge::wait_for_server(true);
+
     tauri::Builder::default()
         .runtime(webview_runtime())
         .plugin(tauri_plugin_store::Builder::new().build())
@@ -282,6 +285,8 @@ pub fn run() {
             }
             app.manage(cache::FileCache::new(paths::files(app)?));
             open_main_window(app)?;
+            #[cfg(target_os = "linux")]
+            x11_bridge::wait_for_server(false);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

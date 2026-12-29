@@ -62,6 +62,7 @@ cef = "=156.6.1"
 # For passing drags on to Chromium. Keep in step with the versions tauri-runtime-cef uses.
 [target.'cfg(target_os = "linux")'.dependencies]
 gdk4-x11 = { version = "0.11", features = ["xlib"] }
+libc = "0.2"
 raw-window-handle = "0.6"
 x11-dl = "2.21"
 

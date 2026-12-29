@@ -61,6 +61,26 @@ thread_local! {
     static BRIDGE: RefCell<Option<Bridge>> = const { RefCell::new(None) };
 }
 
+/// Makes X11 connections opened from now on wait for the server after every request, or not.
+///
+/// The window around Chromium and Chromium's own one inside it are created over two connections.
+/// tauri-runtime-cef only sends the first request without waiting for it, so now and then the
+/// server got to the second one first. Then there was nothing to put Chromium's window into, and
+/// the window stayed black for good. This is Xlib's own switch for debugging. The connections it
+/// concerns are only used for a few requests per window, the graphics are not affected.
+pub fn wait_for_server(wait: bool) {
+    // SAFETY: Xlib documents this variable as an int that programs may set. The main thread is the
+    // only one that opens connections.
+    unsafe {
+        let switch = libc::dlsym(libc::RTLD_DEFAULT, c"_Xdebug".as_ptr()).cast::<c_int>();
+        if switch.is_null() {
+            eprintln!("Windows may stay black: Xlib has no _Xdebug");
+        } else {
+            switch.write(wait.into());
+        }
+    }
+}
+
 fn xid(window: &WebviewWindow) -> Option<c_ulong> {
     match window.window_handle().ok()?.as_raw() {
         RawWindowHandle::Xlib(handle) => Some(handle.window),

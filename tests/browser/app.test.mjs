@@ -56,6 +56,16 @@ function geometry(name) {
 	return { x: read("X"), y: read("Y"), width: read("WIDTH"), height: read("HEIGHT") };
 }
 
+/** Whether Chromium's window is inside the window, in full size. */
+function hasBrowser(name) {
+	const id = String(execFileSync("xdotool", ["search", "--onlyvisible", "--name", name]))
+		.trim()
+		.split("\n")
+		.at(-1);
+	const tree = String(execFileSync("xwininfo", ["-id", id, "-tree"]));
+	return tree.split("\n").filter((line) => /0x\w+ .* \d{3,}x\d{3,}\+/.test(line)).length >= 2;
+}
+
 async function drag([fromX, fromY], [toX, toY]) {
 	mouse("mousemove", fromX, fromY);
 	await wait(200);
@@ -188,6 +198,25 @@ try {
 	assert.equal(exited, false);
 	assert.ok(count((r) => r.path === "/api/status") > 0, "asks for the status");
 	screenshot("2-start");
+
+	// Windows used to stay black now and then.
+	if (!windows) {
+		for (let start = 1; start <= 15; start++) {
+			app.kill("SIGKILL");
+			await wait(800);
+			foundry.log.length = 0;
+			launch("--join", `${foundry.url}/join`);
+			await until(`start ${start}`, () => count((r) => r.path === "/join") > 0, 30);
+			await wait(2500);
+			for (const name of ["^Foundry VTT", "^Ascandir FLC$"]) {
+				assert.ok(hasBrowser(name), `${name} shows its page`);
+			}
+		}
+		app.kill("SIGKILL");
+		await wait(1000);
+		launch();
+		await wait(6000);
+	}
 
 	// The window's own title bar.
 	if (!windows) {
