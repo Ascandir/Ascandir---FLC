@@ -9,6 +9,9 @@
 //!   messages of the XDND protocol to the inner window under the name of the outer one, and its
 //!   answers back. The data itself takes the usual way from the source to Chromium.
 //!
+//! - *Moving and resizing* a window without a frame: GTK would need to have seen the mouse button
+//!   go down, which Chromium did instead.
+//!
 //! See <https://www.freedesktop.org/wiki/Specifications/XDND/> and
 //! <https://tronche.com/gui/x/icccm/sec-4.html#s-4.1.7>.
 
@@ -42,6 +45,7 @@ struct Drag {
 struct Atoms {
     protocols: xlib::Atom,
     take_focus: xlib::Atom,
+    move_resize: xlib::Atom,
     aware: xlib::Atom,
     enter: xlib::Atom,
     position: xlib::Atom,
@@ -57,15 +61,18 @@ thread_local! {
     static BRIDGE: RefCell<Option<Bridge>> = const { RefCell::new(None) };
 }
 
+fn xid(window: &WebviewWindow) -> Option<c_ulong> {
+    match window.window_handle().ok()?.as_raw() {
+        RawWindowHandle::Xlib(handle) => Some(handle.window),
+        RawWindowHandle::Xcb(handle) => Some(handle.window.get().into()),
+        _ => None,
+    }
+}
+
 /// Has to run on the main thread, like everything of GTK.
 pub fn connect(window: &WebviewWindow) {
-    let Ok(handle) = window.window_handle() else {
+    let Some(outer) = xid(window) else {
         return;
-    };
-    let outer = match handle.as_raw() {
-        RawWindowHandle::Xlib(handle) => handle.window,
-        RawWindowHandle::Xcb(handle) => handle.window.get().into(),
-        _ => return,
     };
     BRIDGE.with_borrow_mut(|bridge| {
         if bridge.is_none() {
@@ -103,6 +110,7 @@ impl Bridge {
             Atoms {
                 protocols: atom(c"WM_PROTOCOLS"),
                 take_focus: atom(c"WM_TAKE_FOCUS"),
+                move_resize: atom(c"_NET_WM_MOVERESIZE"),
                 aware: atom(c"XdndAware"),
                 enter: atom(c"XdndEnter"),
                 position: atom(c"XdndPosition"),
@@ -235,6 +243,203 @@ impl Bridge {
         self.display.error_trap_pop_ignored();
         if let Some(outer) = outer {
             self.focus_inner(outer, xlib::CurrentTime);
+        }
+    }
+}
+
+/// What the mouse does with a window, numbered like in `_NET_WM_MOVERESIZE`.
+const MOVE: c_long = 8;
+
+/// Position and size of a window on the screen, and the mouse.
+#[derive(Clone, Copy, PartialEq)]
+struct Place {
+    x: c_int,
+    y: c_int,
+    width: c_int,
+    height: c_int,
+}
+
+#[derive(Clone, Copy)]
+struct Pointer {
+    x: c_int,
+    y: c_int,
+    pressed: bool,
+}
+
+/// Moves (8) or resizes (0 to 7, clockwise from the top left) a window along with the mouse until
+/// the button is released. Has to run on the main thread.
+pub fn move_or_resize(window: &WebviewWindow, direction: c_long) {
+    let Some(outer) = xid(window) else {
+        return;
+    };
+    let Some((start, from)) = with_bridge(|bridge| unsafe {
+        let (start, from) = bridge.look_at(outer)?;
+        bridge.ask_window_manager(outer, direction, from);
+        Some((start, from))
+    }) else {
+        return;
+    };
+
+    // Window managers that need the mouse for themselves don't get it from Chromium while the
+    // button is down. If nothing happens although the mouse moves, this does it by hand.
+    let mut by_hand = false;
+    let mut waited = 0;
+    glib::timeout_add_local(Duration::from_millis(10), move || {
+        let going_on = with_bridge(|bridge| unsafe {
+            let (place, pointer) = bridge.look_at(outer)?;
+            if !pointer.pressed || (!by_hand && place != start) {
+                return None;
+            }
+            let (dx, dy) = (pointer.x - from.x, pointer.y - from.y);
+            if dx != 0 || dy != 0 {
+                waited += 1;
+            }
+            by_hand |= waited > 10;
+            if by_hand {
+                bridge.place(outer, moved(start, direction, dx, dy));
+            }
+            Some(())
+        });
+        match going_on {
+            Some(()) => glib::ControlFlow::Continue,
+            None => glib::ControlFlow::Break,
+        }
+    });
+}
+
+fn moved(mut place: Place, direction: c_long, dx: c_int, dy: c_int) -> Place {
+    if direction == MOVE {
+        place.x += dx;
+        place.y += dy;
+        return place;
+    }
+    let (left, right) = ([0, 6, 7], [2, 3, 4]);
+    let (top, bottom) = ([0, 1, 2], [4, 5, 6]);
+    if left.contains(&direction) {
+        let dx = dx.min(place.width - MIN_SIZE.0);
+        place.x += dx;
+        place.width -= dx;
+    } else if right.contains(&direction) {
+        place.width = (place.width + dx).max(MIN_SIZE.0);
+    }
+    if top.contains(&direction) {
+        let dy = dy.min(place.height - MIN_SIZE.1);
+        place.y += dy;
+        place.height -= dy;
+    } else if bottom.contains(&direction) {
+        place.height = (place.height + dy).max(MIN_SIZE.1);
+    }
+    place
+}
+
+/// Below this the FLC window is of no use. Its real minimum is enforced by the window manager.
+const MIN_SIZE: (c_int, c_int) = (400, 300);
+
+/// Runs `action` with the bridge, trapping errors about windows that are gone.
+fn with_bridge<R>(action: impl FnOnce(&Bridge) -> Option<R>) -> Option<R> {
+    BRIDGE.with(|bridge| {
+        let bridge = bridge.try_borrow().ok()?;
+        let bridge = bridge.as_ref()?;
+        bridge.display.error_trap_push();
+        let result = action(bridge);
+        bridge.display.error_trap_pop_ignored();
+        result
+    })
+}
+
+impl Bridge {
+    unsafe fn look_at(&self, window: c_ulong) -> Option<(Place, Pointer)> {
+        unsafe {
+            let x = self.display.xdisplay().cast::<xlib::Display>();
+            let (mut root, mut child, mut mask) = (0, 0, 0);
+            let (mut root_x, mut root_y, mut own_x, mut own_y) = (0, 0, 0, 0);
+            let found = (self.xlib.XQueryPointer)(
+                x,
+                window,
+                &mut root,
+                &mut child,
+                &mut root_x,
+                &mut root_y,
+                &mut own_x,
+                &mut own_y,
+                &mut mask,
+            );
+            let (mut width, mut height, mut border, mut depth) = (0, 0, 0, 0);
+            let (mut ignored_x, mut ignored_y) = (0, 0);
+            let known = (self.xlib.XGetGeometry)(
+                x,
+                window,
+                &mut root,
+                &mut ignored_x,
+                &mut ignored_y,
+                &mut width,
+                &mut height,
+                &mut border,
+                &mut depth,
+            );
+            (found != 0 && known != 0).then_some((
+                Place {
+                    x: root_x - own_x,
+                    y: root_y - own_y,
+                    width: width as c_int,
+                    height: height as c_int,
+                },
+                Pointer {
+                    x: root_x,
+                    y: root_y,
+                    pressed: mask & xlib::Button1Mask != 0,
+                },
+            ))
+        }
+    }
+
+    unsafe fn ask_window_manager(&self, window: c_ulong, direction: c_long, from: Pointer) {
+        const LEFT_BUTTON: c_long = 1;
+        const APPLICATION: c_long = 1;
+        unsafe {
+            let x = self.display.xdisplay().cast::<xlib::Display>();
+            let mut data = xlib::ClientMessageData::new();
+            let values = [
+                from.x.into(),
+                from.y.into(),
+                direction,
+                LEFT_BUTTON,
+                APPLICATION,
+            ];
+            for (index, value) in values.into_iter().enumerate() {
+                data.set_long(index, value);
+            }
+            let mut event = xlib::XEvent {
+                client_message: xlib::XClientMessageEvent {
+                    type_: xlib::ClientMessage,
+                    serial: 0,
+                    send_event: xlib::True,
+                    display: x,
+                    window,
+                    message_type: self.atoms.move_resize,
+                    format: 32,
+                    data,
+                },
+            };
+            let mask = xlib::SubstructureRedirectMask | xlib::SubstructureNotifyMask;
+            let root = (self.xlib.XDefaultRootWindow)(x);
+            (self.xlib.XSendEvent)(x, root, xlib::False, mask, &mut event);
+            (self.xlib.XFlush)(x);
+        }
+    }
+
+    unsafe fn place(&self, window: c_ulong, place: Place) {
+        unsafe {
+            let x = self.display.xdisplay().cast::<xlib::Display>();
+            (self.xlib.XMoveResizeWindow)(
+                x,
+                window,
+                place.x,
+                place.y,
+                place.width as c_uint,
+                place.height as c_uint,
+            );
+            (self.xlib.XFlush)(x);
         }
     }
 }

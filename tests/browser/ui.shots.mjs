@@ -105,6 +105,16 @@ function mock({ empty, selected, covers }) {
 					return "0.1.0";
 				case "plugin:window|is_maximized":
 					return false;
+				case "server_status": {
+					if (args.url.includes("192.168")) throw new Error("offline");
+					const pf = args.url.includes("pf1");
+					return {
+						active: true,
+						version: pf ? "13.351" : "14.365",
+						system: pf ? "pf1" : "dnd5e",
+						users: pf ? 0 : 4
+					};
+				}
 				case "data_directory":
 					return "/data";
 				case "plugin:path|join":
@@ -126,18 +136,6 @@ function mock({ empty, selected, covers }) {
 	const original = window.fetch;
 	window.fetch = async (url, options) => {
 		const text = String(url);
-		if (text.includes("api/status")) {
-			if (text.includes("192.168")) throw new TypeError("offline");
-			const pf = text.includes("pf1");
-			return new Response(
-				JSON.stringify({
-					active: true,
-					version: pf ? "13.351" : "14.365",
-					system: pf ? "pf1" : "dnd5e",
-					users: pf ? 0 : 4
-				})
-			);
-		}
 		if (text.includes("api.github.com"))
 			return new Response(JSON.stringify({ tag_name: window.latest ?? "v0.1.0", html_url: "#" }));
 		return original(url, options);

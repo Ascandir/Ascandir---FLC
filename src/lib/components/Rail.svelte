@@ -11,6 +11,7 @@
 		SortableList
 	} from "#lib/components/ui/sortable-list.js";
 	import Tip from "#lib/components/ui/Tip.svelte";
+	import { moveWindow } from "#lib/scripts/frame.js";
 	import { nodeLauncher, nodeStatus } from "#lib/scripts/nodelauncher.svelte.js";
 	import * as local from "#lib/scripts/nodeservers.svelte.js";
 	import * as remote from "#lib/scripts/servers.svelte.js";
@@ -35,7 +36,8 @@
 	aria-label="Server">
 	<div
 		class="brand"
-		data-tauri-drag-region="deep">
+		role="presentation"
+		onpointerdown={moveWindow}>
 		<Rune />
 		Ascandir
 	</div>
@@ -163,6 +165,7 @@
 		padding: 1.125rem 1.125rem 1rem;
 		font-size: 1.0625rem;
 		font-weight: 600;
+		user-select: none;
 
 		& :global(svg) {
 			width: 1.375rem;

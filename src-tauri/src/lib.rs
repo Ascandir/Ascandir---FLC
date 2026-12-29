@@ -157,6 +157,41 @@ fn data_directory(app: AppHandle) -> Result<std::path::PathBuf, String> {
     paths::data(&app).map_err(|e| e.to_string())
 }
 
+/// Moves (8) or resizes (0 to 7, clockwise from the top left) the window along with the mouse.
+#[cfg(target_os = "linux")]
+#[tauri::command]
+fn move_or_resize(window: tauri::WebviewWindow, direction: u8) -> Result<(), String> {
+    if direction > 8 {
+        return Err("unknown direction".into());
+    }
+    let moved = window.clone();
+    window
+        .run_on_main_thread(move || x11_bridge::move_or_resize(&moved, direction.into()))
+        .map_err(|e| e.to_string())
+}
+
+/// What a Foundry server says about itself. Asked from here, as the browser would want the user's
+/// permission for every server in the home network.
+#[tauri::command(async)]
+fn server_status(url: String) -> Result<serde_json::Value, String> {
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(std::time::Duration::from_secs(8)))
+        .build()
+        .into();
+    agent
+        .get(&url)
+        .header("Accept", "application/json")
+        .call()
+        .and_then(|mut response| {
+            response
+                .body_mut()
+                .with_config()
+                .limit(64 * 1024)
+                .read_json()
+        })
+        .map_err(|e| e.to_string())
+}
+
 /// The server to open right away: `--join <name or URL>`, for shortcuts to a campaign.
 #[tauri::command]
 fn startup_server() -> Option<String> {
@@ -255,6 +290,9 @@ pub fn run() {
             write_text_file,
             data_directory,
             startup_server,
+            server_status,
+            #[cfg(target_os = "linux")]
+            move_or_resize,
             cache::cache_stats,
             cache::cache_cover,
             cache::cache_open_folder,

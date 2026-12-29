@@ -186,6 +186,7 @@ try {
 	launch();
 	await wait(10000);
 	assert.equal(exited, false);
+	assert.ok(count((r) => r.path === "/api/status") > 0, "asks for the status");
 	screenshot("2-start");
 
 	// The window's own title bar.
@@ -197,6 +198,14 @@ try {
 		const moved = geometry(name);
 		console.log("moved:", start, moved);
 		assert.ok(moved.x > start.x && moved.y > start.y, "can be moved");
+		await drag(
+			[moved.x + moved.width - 2, moved.y + moved.height - 2],
+			[moved.x + moved.width + 80, moved.y + moved.height + 60]
+		);
+		await wait(1000);
+		const resized = geometry(name);
+		console.log("resized:", resized);
+		assert.ok(resized.width > moved.width && resized.height > moved.height, "can be resized");
 		const click = async (fromRight) => {
 			const { x, y, width } = geometry(name);
 			mouse("mousemove", x + width - fromRight, y + 28, "click", 1);

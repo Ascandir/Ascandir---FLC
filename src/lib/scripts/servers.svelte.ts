@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { nanoid } from "nanoid";
 import { SvelteURL } from "svelte/reactivity";
 import * as z from "zod";
@@ -107,16 +108,7 @@ export async function getServerStatus(url: string) {
 		statusUrl = `${cleanUrl}/api/status`;
 	}
 
-	const response = await fetch(statusUrl, {
-		method: "GET",
-		headers: { Accept: "application/json" }
-	});
-
-	if (!response.ok) {
-		return;
-	}
-
-	const parsed = statusSchema.safeParse(await response.json());
+	const parsed = statusSchema.safeParse(await invoke("server_status", { url: statusUrl }));
 
 	return parsed.success ? parsed.data : undefined;
 }

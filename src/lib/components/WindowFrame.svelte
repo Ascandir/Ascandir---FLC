@@ -3,18 +3,7 @@
 	import { CopyIcon, MinusIcon, SquareIcon, XIcon } from "@lucide/svelte";
 	import { getCurrentWindow } from "@tauri-apps/api/window";
 
-	type Edge = Parameters<ReturnType<typeof getCurrentWindow>["startResizeDragging"]>[0];
-
-	const EDGES: Edge[] = [
-		"North",
-		"South",
-		"East",
-		"West",
-		"NorthEast",
-		"NorthWest",
-		"SouthEast",
-		"SouthWest"
-	];
+	import { EDGES, moveWindow, resizeWindow } from "#lib/scripts/frame.js";
 
 	const frame = getCurrentWindow();
 	let maximized = $state(false);
@@ -27,15 +16,13 @@
 		window.addEventListener("resize", refresh);
 		return () => window.removeEventListener("resize", refresh);
 	});
-
-	function resize(event: PointerEvent, edge: Edge) {
-		if (event.button === 0) void frame.startResizeDragging(edge);
-	}
 </script>
 
 <div
 	class="handle"
-	data-tauri-drag-region>
+	aria-hidden="true"
+	onpointerdown={moveWindow}
+	ondblclick={() => frame.toggleMaximize()}>
 </div>
 
 {#if !maximized}
@@ -44,7 +31,7 @@
 			class="edge"
 			data-edge={edge}
 			aria-hidden="true"
-			onpointerdown={(event) => resize(event, edge)}>
+			onpointerdown={(event) => resizeWindow(event, edge)}>
 		</div>
 	{/each}
 {/if}

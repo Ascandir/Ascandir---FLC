@@ -136,6 +136,7 @@ export async function startFoundry({
 				return;
 			}
 			if (path === "/api/status") {
+				log.push({ path, status: 200 });
 				response.writeHead(200, {
 					"content-type": "application/json",
 					"access-control-allow-origin": "*"
