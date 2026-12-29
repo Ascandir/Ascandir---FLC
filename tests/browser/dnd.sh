@@ -1,3 +1,4 @@
+trap "pkill -9 -u builder ascandir-flc; pkill -9 openbox; pkill -f dnd-server; pkill -9 python3" EXIT
 cd tests/browser
 openbox & node dnd-server.mjs &
 sleep 1
