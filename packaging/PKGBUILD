@@ -1,0 +1,22 @@
+# Arch/CachyOS package, made from the .deb the build produced. Uses the system's own graphics
+# drivers, unlike the AppImage, which has to bring its own.
+pkgname=ascandir-flc
+pkgver=0
+pkgrel=1
+pkgdesc="Foundry Lightweight Client mit Dateispeicher im Ascandir-Design"
+arch=(x86_64)
+url="https://github.com/Ascandir/Ascandir---FLC"
+license=(MIT)
+depends=(gtk4 nss alsa-lib libcups libxcomposite libxdamage libxrandr libxkbcommon mesa xdg-desktop-portal)
+optdepends=("nodejs: lokale Foundry-Server starten")
+options=(!strip !debug)
+source=(ascandir-flc.deb)
+noextract=(ascandir-flc.deb)
+sha256sums=(SKIP)
+
+package() {
+	bsdtar -xOf ascandir-flc.deb 'data.tar*' | bsdtar -xf - -C "$pkgdir"
+	install -Dm644 "$startdir/LICENSE.md" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+	# Chromium's sandbox helper needs these exact rights.
+	find "$pkgdir" -name chrome-sandbox -exec chmod 4755 {} +
+}

@@ -1,0 +1,79 @@
+{
+	"$schema": "https://schema.tauri.app/config/3",
+	"productName": "Ascandir FLC",
+	"version": "0.1.0",
+	"identifier": "com.ascandir.flc",
+	"build": {
+		"beforeDevCommand": "bun run dev",
+		"devUrl": "http://localhost:1420",
+		"beforeBuildCommand": "bun run build",
+		"frontendDist": "../build"
+	},
+	"app": {
+		"withGlobalTauri": false,
+		"windows": [
+			{
+				"center": true,
+				"dragDropEnabled": false,
+				"fullscreen": false,
+				"height": 700,
+				"minHeight": 560,
+				"minWidth": 760,
+				"resizable": true,
+				"title": "Ascandir FLC",
+				"width": 900,
+				"create": false,
+				"label": "main"
+			}
+		],
+		"security": {
+			"headers": {
+				"Cross-Origin-Opener-Policy": "same-origin",
+				"Cross-Origin-Embedder-Policy": "require-corp"
+			},
+			"csp": {
+				"default-src": "'self'",
+				"script-src": "'self'",
+				"style-src": "'self' 'unsafe-inline'",
+				"img-src": "'self' data:",
+				"font-src": "'self' data:",
+				"connect-src": "'self' ipc: http://ipc.localhost http: https:",
+				"object-src": "'none'",
+				"base-uri": "'none'",
+				"form-action": "'none'",
+				"frame-src": "'none'"
+			},
+			"capabilities": ["default"]
+		}
+	},
+	"bundle": {
+		"active": true,
+		"longDescription": "Foundry Lightweight Client with a local file cache",
+		"category": "RolePlayingGame",
+		"copyright": "phenomen (FLC), Ascandir",
+		"targets": ["nsis", "deb", "appimage"],
+		"createUpdaterArtifacts": false,
+		"icon": [
+			"icons/32x32.png",
+			"icons/128x128.png",
+			"icons/128x128@2x.png",
+			"icons/icon.icns",
+			"icons/icon.ico"
+		],
+		"macOS": {
+			"signingIdentity": "-",
+			"hardenedRuntime": false
+		},
+		"windows": {
+			"nsis": {
+				"installMode": "currentUser",
+				"languages": ["German"],
+				"displayLanguageSelector": false,
+				"installerIcon": "icons/icon.ico",
+				"headerImage": "installer/header.bmp",
+				"sidebarImage": "installer/sidebar.bmp",
+				"installerHooks": "installer/hooks.nsh"
+			}
+		}
+	}
+}

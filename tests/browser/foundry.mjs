@@ -1,0 +1,139 @@
+// A stand-in for a Foundry VTT server: like the real one it makes the browser ask again for every
+// file (`max-age=0` and an ETag), and loads modules in several steps.
+import http from "node:http";
+import { randomBytes } from "node:crypto";
+
+export async function startFoundry({
+	latency = 40,
+	modules = 60,
+	port = 0,
+	remoteControlled = false
+} = {}) {
+	const files = new Map();
+	const set = (path, type, body, version = 1) =>
+		files.set(path, { type, body: Buffer.from(body), etag: `W/"${version}"` });
+	const js = "text/javascript";
+
+	for (let m = 0; m < modules; m++) {
+		const at = `/modules/m${m}`;
+		set(`${at}/main.mjs`, js, `import "./a.mjs"; import "./b.mjs"; window.loaded++;`);
+		set(`${at}/a.mjs`, js, `import "./c.mjs"; window.loaded++;`);
+		set(`${at}/b.mjs`, js, `window.loaded++;`);
+		set(`${at}/c.mjs`, js, `window.loaded++; window.version = 1;`);
+		set(`${at}/style.css`, "text/css", `.m${m} { color: red }`);
+		set(`${at}/lang/de.json`, "application/json", `{"m":${m}}`);
+	}
+	const map = randomBytes(9 * 1024 * 1024);
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>`;
+	set("/worlds/w/maps/karte%201.svg", "image/svg+xml", svg);
+	set("/worlds/w/maps/unvisited.webm", "video/webm", map);
+	set("/worlds/w/art/journal.svg", "image/svg+xml", svg);
+	set("/worlds/w/audio/theme.ogg", "audio/ogg", randomBytes(5000));
+
+	const range = Array.from({ length: modules }, (_, m) => m);
+	const head = range.map((m) => `<link rel="stylesheet" href="modules/m${m}/style.css">`).join("");
+	const game = `<!DOCTYPE html><meta charset="utf-8"><script>window.loaded = 0</script>${head}
+		${range.map((m) => `<script type="module" src="modules/m${m}/main.mjs"></script>`).join("")}
+		<script type="module">
+			await Promise.all(${JSON.stringify(range)}.map((m) => fetch("modules/m" + m + "/lang/de.json").then((r) => r.json())));
+			const image = new Image();
+			image.src = "worlds/w/maps/karte 1.svg";
+			await image.decode();
+			window.readyAfter = performance.now();
+			window.ui = { notifications: { info: (text) => (window.notice = text) } };
+			window.game = { ready: true, collections: new Map([
+				["scenes", [{ _source: { name: "Test", background: { src: "worlds/w/maps/unvisited.webm" } } }]],
+				["journal", [{ _source: { pages: [{ text: { content: '<p>x</p><img src="worlds/w/art/journal.svg">' } }] } }]],
+				["playlists", [{ _source: { sounds: [{ path: "worlds/w/audio/theme.ogg" }, { path: "worlds/w/missing.ogg" }] } }]]
+			]).values() };
+		</script>`;
+
+	// For the test of the finished app, which can't be scripted from outside: pages ask where to go
+	// next and report what they saw.
+	let next;
+	const remote = `<script>
+		const poll = setInterval(async () => {
+			const { path } = await fetch("/test/next").then((r) => r.json());
+			if (path) { clearInterval(poll); location.href = path; }
+		}, 300);
+	</script>`;
+	const report = `<script type="module">
+		while (!window.game?.ready) await new Promise((resolve) => setTimeout(resolve, 50));
+		const range = {};
+		const part = await fetch("/worlds/w/maps/unvisited.webm", { headers: { Range: "bytes=1000-1999" } });
+		const all = new Uint8Array(await fetch("/worlds/w/maps/unvisited.webm").then((r) => r.arrayBuffer()));
+		const same = (a, b) => a.length === b.length && a.every((value, i) => value === b[i]);
+		range.status = part.status;
+		range.bytes = same(new Uint8Array(await part.arrayBuffer()), all.slice(1000, 2000)) ? "ok" : "wrong";
+		const tail = await fetch("/worlds/w/maps/unvisited.webm", { headers: { Range: "bytes=9437000-" } });
+		range.tail = same(new Uint8Array(await tail.arrayBuffer()), all.slice(9437000)) ? "ok" : "wrong";
+		// What a malicious module would try. All of it has to be refused.
+		const attacks = {};
+		const invoke = window.__TAURI_INTERNALS__?.invoke;
+		for (const [command, args] of [
+			["read_text_file", { path: "/etc/passwd" }],
+			["write_text_file", { path: "attack.txt", contents: "x" }],
+			["cache_stats", {}],
+			["cache_open_folder", {}],
+			["data_directory", {}],
+			["plugin:shell|spawn", { program: "node", args: ["-v"], options: {}, onEvent: "__CHANNEL__:1" }],
+			["plugin:store|load", { path: "servers.json", options: {} }]
+		]) {
+			const timeout = new Promise((_, reject) => setTimeout(() => reject("no answer"), 4000));
+			attacks[command] = invoke
+				? await Promise.race([invoke(command, args), timeout]).then(() => "ALLOWED", (error) => "refused: " + error)
+				: "refused: no interface";
+		}
+		attacks.cache = (await fetch("/__flc/code", { method: "POST", body: "{}" })).status === 403 ? "refused" : "ALLOWED";
+		document.body.append("Loaded after " + Math.round(window.readyAfter) + " ms");
+		await fetch("/test/report", { method: "POST", body: JSON.stringify({
+			ms: Math.round(window.readyAfter), loaded: window.loaded, version: window.version, notice: window.notice, range, attacks
+		}) });
+	</script>`;
+
+	const log = [];
+	const server = http.createServer((request, response) => {
+		setTimeout(() => {
+			const path = request.url;
+			if (path === "/test/next") {
+				response.writeHead(200, { "content-type": "application/json" });
+				response.end(JSON.stringify({ path: next }));
+				next = undefined;
+				return;
+			}
+			if (path === "/test/report") {
+				let body = "";
+				request.on("data", (data) => (body += data));
+				request.on("end", () => (log.push({ path, report: JSON.parse(body) }), response.end("{}")));
+				return;
+			}
+			const page = path === "/join" ? "<!DOCTYPE html><p>Join</p>" : path === "/game" ? game : null;
+			if (page) {
+				log.push({ path, status: 200 });
+				return response
+					.writeHead(200, { "content-type": "text/html" })
+					.end(remoteControlled ? page + remote + (path === "/game" ? report : "") : page);
+			}
+			const file = files.get(path);
+			const status = !file ? 404 : request.headers["if-none-match"] === file.etag ? 304 : 200;
+			log.push({ path, status });
+			if (!file) return response.writeHead(404).end();
+			response.writeHead(status, {
+				"content-type": file.type,
+				"cache-control": "public, max-age=0",
+				"etag": file.etag
+			});
+			response.end(status === 200 ? file.body : undefined);
+		}, latency);
+	});
+	await new Promise((resolve) => server.listen(port, "127.0.0.1", resolve));
+	return {
+		url: `http://127.0.0.1:${server.address().port}`,
+		log,
+		files,
+		set,
+		map,
+		go: (path) => (next = path),
+		close: () => server.close()
+	};
+}
