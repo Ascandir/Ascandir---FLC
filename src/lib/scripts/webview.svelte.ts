@@ -1,23 +1,25 @@
 import { invoke } from "@tauri-apps/api/core";
 
-import { cacheSettings, incognito } from "#lib/scripts/settings.svelte.js";
+import { cacheSettings } from "#lib/scripts/settings.svelte.js";
 import { servers } from "#lib/scripts/servers.svelte.js";
 
-export async function openWebview(url: string, id: string, title: string) {
-	try {
-		await Promise.all([cacheSettings.ready, incognito.ready]);
-		await invoke("open_webview", {
-			url,
-			id,
-			title,
-			incognito: incognito.current,
-			devicePixelRatio: window.devicePixelRatio,
-			cacheOptions: $state.snapshot(cacheSettings.current)
-		});
-	} catch (error) {
-		console.error("Failed to open webview:", error);
-		throw error;
-	}
+interface Target {
+	id: string;
+	label: string;
+	url: string;
+}
+
+/** Opens a server in its own window. Incognito windows share neither the login nor the cache. */
+export async function openServer({ id, label, url }: Target, incognito = false) {
+	await cacheSettings.ready;
+	await invoke("open_webview", {
+		url,
+		id,
+		title: label,
+		incognito,
+		devicePixelRatio: window.devicePixelRatio,
+		cacheOptions: $state.snapshot(cacheSettings.current)
+	});
 }
 
 /** Opens the server given with `--join <name or URL>` when the app was started. */
@@ -29,6 +31,8 @@ export async function joinStartupServer() {
 	const server = servers.current.find(
 		({ label, url }) => label.toLowerCase() === wanted.toLowerCase() || url === wanted
 	);
-	if (server) await openWebview(server.url, server.id, server.label);
-	else if (URL.canParse(wanted)) await openWebview(wanted, "start", new URL(wanted).host);
+	if (server) await openServer(server);
+	else if (URL.canParse(wanted)) {
+		await openServer({ id: "start", label: new URL(wanted).host, url: wanted });
+	}
 }

@@ -14,10 +14,11 @@
 
 	interface Props {
 		server?: Nodeserver;
-		onSaved: () => void;
+		onSaved: (server: Nodeserver) => void;
+		onDelete: (server: Nodeserver) => void;
 	}
 
-	let { server, onSaved }: Props = $props();
+	let { server, onSaved, onDelete }: Props = $props();
 
 	const initial = untrack(() => server);
 	let label = $state(initial?.label ?? "");
@@ -61,7 +62,7 @@
 			return;
 		}
 
-		onSaved();
+		onSaved(result.data);
 	}
 </script>
 
@@ -169,6 +170,14 @@
 	{/if}
 
 	<div class="dialog-actions">
+		{#if initial}
+			<Button
+				class="delete"
+				data-variant="destructive"
+				onclick={() => onDelete(initial)}>
+				Löschen
+			</Button>
+		{/if}
 		<DialogClose>Abbrechen</DialogClose>
 		<Button
 			type="submit"
@@ -182,6 +191,10 @@
 	.heading {
 		display: grid;
 		gap: 0.375rem;
+	}
+
+	.form :global(.delete[data-slot="button"]) {
+		margin-inline-end: auto;
 	}
 
 	.form {

@@ -1,5 +1,6 @@
 // A stand-in for a Foundry VTT server: like the real one it makes the browser ask again for every
 // file (`max-age=0` and an ETag), and loads modules in several steps.
+import { readFileSync } from "node:fs";
 import http from "node:http";
 import { randomBytes } from "node:crypto";
 
@@ -30,6 +31,12 @@ export async function startFoundry({
 	set("/worlds/w/art/journal.svg", "image/svg+xml", svg);
 	set("/worlds/w/audio/theme.ogg", "audio/ogg", randomBytes(5000));
 
+	set(
+		"/worlds/w/cover.webp",
+		"image/webp",
+		readFileSync(new URL("covers/kueste.webp", import.meta.url))
+	);
+
 	const range = Array.from({ length: modules }, (_, m) => m);
 	const head = range.map((m) => `<link rel="stylesheet" href="modules/m${m}/style.css">`).join("");
 	const game = `<!DOCTYPE html><meta charset="utf-8"><script>window.loaded = 0</script>${head}
@@ -41,8 +48,8 @@ export async function startFoundry({
 			await image.decode();
 			window.readyAfter = performance.now();
 			window.ui = { notifications: { info: (text) => (window.notice = text) } };
-			window.game = { ready: true, collections: new Map([
-				["scenes", [{ _source: { name: "Test", background: { src: "worlds/w/maps/unvisited.webm" } } }]],
+			window.game = { ready: true, world: { title: "Die Küste der Asche", background: "worlds/w/cover.webp" }, collections: new Map([
+				["scenes", [{ _source: { name: "Test", background: { src: "worlds/w/maps/unvisited.webm" }, token: "worlds/w/tokens/me.svg" } }]],
 				["journal", [{ _source: { pages: [{ text: { content: '<p>x</p><img src="worlds/w/art/journal.svg">' } }] } }]],
 				["playlists", [{ _source: { sounds: [{ path: "worlds/w/audio/theme.ogg" }, { path: "worlds/w/missing.ogg" }] } }]]
 			]).values() };
@@ -85,11 +92,28 @@ export async function startFoundry({
 				: "refused: no interface";
 		}
 		attacks.cache = (await fetch("/__flc/code", { method: "POST", body: "{}" })).status === 403 ? "refused" : "ALLOWED";
+		// Tokenizer: a new picture under the old name has to show at once.
+		const upload = async (body) => {
+			await fetch("/worlds/w/tokens/me.svg");
+			await fetch("/upload", { method: "POST", body });
+			const back = new Uint8Array(await fetch("/worlds/w/tokens/me.svg").then((r) => r.arrayBuffer()));
+			return same(back, new Uint8Array(await body.arrayBuffer())) ? "ok" : "old picture";
+		};
+		const uploaded = await upload(new Blob(["<svg>" + Math.random() + "</svg>"]));
+		addEventListener("dragover", (event) => event.preventDefault());
+		addEventListener("drop", async (event) => {
+			event.preventDefault();
+			const file = event.dataTransfer.files[0];
+			const drop = file ? { name: file.name, size: file.size, upload: await upload(file) } : { name: "no file" };
+			await fetch("/test/report", { method: "POST", body: JSON.stringify({ drop }) });
+		});
 		document.body.append("Loaded after " + Math.round(window.readyAfter) + " ms");
 		await fetch("/test/report", { method: "POST", body: JSON.stringify({
-			ms: Math.round(window.readyAfter), loaded: window.loaded, version: window.version, notice: window.notice, range, attacks
+			ms: Math.round(window.readyAfter), loaded: window.loaded, version: window.version, notice: window.notice, range, attacks, uploaded
 		}) });
 	</script>`;
+
+	set("/worlds/w/tokens/me.svg", "image/svg+xml", svg);
 
 	const log = [];
 	const server = http.createServer((request, response) => {
@@ -99,6 +123,21 @@ export async function startFoundry({
 				response.writeHead(200, { "content-type": "application/json" });
 				response.end(JSON.stringify({ path: next }));
 				next = undefined;
+				return;
+			}
+			if (path === "/upload" && request.method === "POST") {
+				const parts = [];
+				request.on("data", (data) => parts.push(data));
+				request.on("end", () => {
+					set(
+						"/worlds/w/tokens/me.svg",
+						"image/svg+xml",
+						Buffer.concat(parts),
+						`upload${files.size}${Math.random()}`
+					);
+					log.push({ path, status: 200 });
+					response.end("{}");
+				});
 				return;
 			}
 			if (path === "/test/report") {

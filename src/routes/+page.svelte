@@ -1,47 +1,116 @@
 <script lang="ts">
-	import { TabsPanel } from "@ui-sdk/svelte/tabs";
+	import { onMount } from "svelte";
+	import { createConfirm } from "@ui-sdk/svelte/alert-dialog";
+	import {
+		createDialogController,
+		Dialog,
+		DialogBackdrop,
+		DialogContent,
+		type DialogContentState
+	} from "@ui-sdk/svelte/dialog";
 
-	import ServerList from "#lib/components/ServerList.svelte";
-	import NodeserverList from "#lib/components/NodeserverList.svelte";
-	import StoragePanel from "#lib/components/StoragePanel.svelte";
-	import NodeserverLauncher from "#lib/components/NodeserverLauncher.svelte";
+	import Backdrop from "#lib/components/Backdrop.svelte";
+	import EmptyStage from "#lib/components/EmptyStage.svelte";
+	import LocalStage from "#lib/components/LocalStage.svelte";
+	import NodeserverForm from "#lib/components/NodeserverForm.svelte";
+	import Rail from "#lib/components/Rail.svelte";
+	import ServerForm from "#lib/components/ServerForm.svelte";
+	import ServerStage from "#lib/components/ServerStage.svelte";
+	import SettingsView from "#lib/components/SettingsView.svelte";
+	import ConfirmDelete from "#lib/components/ui/ConfirmDelete.svelte";
+	import { cache } from "#lib/scripts/cache.svelte.js";
+	import { nodeLauncher } from "#lib/scripts/nodelauncher.svelte.js";
+	import * as local from "#lib/scripts/nodeservers.svelte.js";
+	import { selection } from "#lib/scripts/selection.svelte.js";
+	import * as remote from "#lib/scripts/servers.svelte.js";
+	import { statuses } from "#lib/scripts/status.svelte.js";
+	import { update } from "#lib/scripts/update.svelte.js";
+
+	const serverEditor = createDialogController<remote.Server | undefined>();
+	const localEditor = createDialogController<local.Nodeserver | undefined>();
+	const confirmDelete = createConfirm<{ label: string }>();
+
+	onMount(() => {
+		void update.check();
+		const stops = [cache.watch(), statuses.watch()];
+		return () => stops.forEach((stop) => stop());
+	});
+
+	function saved(server: { id: string; url?: string }) {
+		selection.show(server.id);
+		if (server.url) void statuses.check(server.url);
+		serverEditor.close();
+		localEditor.close();
+	}
+
+	async function deleteServer(server: remote.Server) {
+		serverEditor.close();
+		if (await confirmDelete({ label: server.label })) remote.deleteServer(server.id);
+	}
+
+	async function deleteLocal(server: local.Nodeserver) {
+		localEditor.close();
+		if (!(await confirmDelete({ label: server.label }))) return;
+		local.deleteServer(server.id);
+		if (nodeLauncher.value.id === server.id) nodeLauncher.reset();
+	}
 </script>
 
-<main class="page">
-	<TabsPanel
-		value="join"
-		class="panel">
-		<ServerList />
-	</TabsPanel>
-	<TabsPanel
-		value="launch"
-		class="panel">
-		<NodeserverLauncher />
-		<NodeserverList />
-	</TabsPanel>
-	<TabsPanel
-		value="storage"
-		class="panel">
-		<StoragePanel />
-	</TabsPanel>
+<Backdrop
+	url={selection.settings ? undefined : selection.server?.url}
+	plain={selection.settings} />
+<Rail
+	{serverEditor}
+	{localEditor} />
+
+<main>
+	{#if selection.settings}
+		<SettingsView />
+	{:else if selection.server}
+		{#key selection.server.id}
+			<ServerStage
+				server={selection.server}
+				editor={serverEditor} />
+		{/key}
+	{:else if selection.local}
+		<LocalStage
+			server={selection.local}
+			editor={localEditor} />
+	{:else}
+		<EmptyStage editor={serverEditor} />
+	{/if}
 </main>
 
+<Dialog controller={serverEditor}>
+	<DialogBackdrop />
+	<DialogContent>
+		{#snippet children(state: DialogContentState<remote.Server | undefined>)}
+			<ServerForm
+				server={state.payload}
+				onSaved={saved}
+				onDelete={deleteServer} />
+		{/snippet}
+	</DialogContent>
+</Dialog>
+
+<Dialog controller={localEditor}>
+	<DialogBackdrop />
+	<DialogContent>
+		{#snippet children(state: DialogContentState<local.Nodeserver | undefined>)}
+			<NodeserverForm
+				server={state.payload}
+				onSaved={saved}
+				onDelete={deleteLocal} />
+		{/snippet}
+	</DialogContent>
+</Dialog>
+
+<ConfirmDelete confirm={confirmDelete} />
+
 <style>
-	.page {
-		width: 100%;
-		max-width: 52rem;
-		margin-inline: auto;
-		padding: 1.5rem 1rem 4rem;
-	}
-
-	.page :global(.panel[data-slot="tabs-panel"]) {
-		display: grid;
-		gap: 1.5rem;
-		padding: 0;
-		font-size: 1rem;
-	}
-
-	.page :global(.panel[data-slot="tabs-panel"][hidden]) {
-		display: none;
+	main {
+		position: relative;
+		min-height: 100svh;
+		margin-inline-start: 15.75rem;
 	}
 </style>

@@ -2,6 +2,9 @@ import { invoke } from "@tauri-apps/api/core";
 
 export interface StoredServer {
 	origin: string;
+	/** Name of the world played last. */
+	title: string | null;
+	has_cover: boolean;
 	files: number;
 	bytes: number;
 }
@@ -17,6 +20,7 @@ export function formatBytes(bytes: number) {
 
 class FileCache {
 	#servers = $state<StoredServer[]>([]);
+	#covers = new Map<string, { title: string | null; url: string }>();
 
 	get servers() {
 		return this.#servers;
@@ -32,6 +36,18 @@ class FileCache {
 
 	async refresh() {
 		this.#servers = await invoke<StoredServer[]>("cache_stats");
+	}
+
+	/** The cover picture of the world played last, as an object URL. */
+	async cover(server: StoredServer) {
+		const known = this.#covers.get(server.origin);
+		if (known?.title === server.title) return known.url;
+		const bytes = await invoke<ArrayBuffer>("cache_cover", { origin: server.origin });
+		if (!bytes.byteLength) return undefined;
+		if (known) URL.revokeObjectURL(known.url);
+		const url = URL.createObjectURL(new Blob([bytes]));
+		this.#covers.set(server.origin, { title: server.title, url });
+		return url;
 	}
 
 	async openFolder() {

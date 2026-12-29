@@ -9,8 +9,9 @@
         "@ui-sdk/svelte": "0.1.0-beta.26",
       },
       "devDependencies": {
+        "@fontsource-variable/alegreya": "^6.0.1",
         "@fontsource-variable/geist-mono": "^6.0.1",
-        "@fontsource-variable/signika": "^6.0.1",
+        "@fontsource-variable/hanken-grotesk": "^6.0.1",
         "@lucide/svelte": "^1.96.0",
         "@sveltejs/adapter-static": "^4.0.2",
         "@sveltejs/kit": "^3.7.0",
@@ -33,9 +34,11 @@
     },
   },
   "packages": {
+    "@fontsource-variable/alegreya": ["@fontsource-variable/alegreya@6.0.1", "", {}, "sha512-aHOWWDm+XPo3lNZ1bRtYZ9EPyC/cw54ClB2psKkpV3LB10XVw4OlS4IiofSxXz2ptHSBdf7IU3CGGSG1IMXUfA=="],
+
     "@fontsource-variable/geist-mono": ["@fontsource-variable/geist-mono@6.0.1", "", {}, "sha512-Co7agl6kVwqt2vxr8w+FNJ00PeGAwctARJOR4zEVJfQwRxIl88ZZ65CmnUhDABkdnWKF3JLh1hLUYXQCiBc8JA=="],
 
-    "@fontsource-variable/signika": ["@fontsource-variable/signika@6.0.1", "", {}, "sha512-wdxuKZpoPQy7NDXWe5dFgNbR/syQBk1uIeCrD+c56F4FffAz8n01CF9bxQdkW3z55W/ZjYPy41imoNGLCSMvCg=="],
+    "@fontsource-variable/hanken-grotesk": ["@fontsource-variable/hanken-grotesk@6.0.1", "", {}, "sha512-UEqBEkKoF7NM4wkTRtBJYsZAXkqSqa38mwwrQ0dY69eccSXn4m52SxEp7fPezRdn1u93+sv7DgLQHWBJQClyEg=="],
 
     "@jridgewell/gen-mapping": ["@jridgewell/gen-mapping@0.3.13", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.5.0", "@jridgewell/trace-mapping": "^0.3.24" } }, "sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA=="],
 

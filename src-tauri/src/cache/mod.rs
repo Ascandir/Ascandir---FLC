@@ -116,6 +116,12 @@ pub fn cache_stats(cache: State<'_, FileCache>) -> Vec<OriginStats> {
     cache.cache.stats()
 }
 
+/// The cover picture of a server's world, as raw bytes.
+#[tauri::command(async)]
+pub fn cache_cover(cache: State<'_, FileCache>, origin: String) -> tauri::ipc::Response {
+    tauri::ipc::Response::new(cache.cache.cover(&origin).unwrap_or_default())
+}
+
 #[tauri::command(async)]
 pub fn cache_open_folder(app: AppHandle, cache: State<'_, FileCache>) -> Result<(), String> {
     std::fs::create_dir_all(&cache.directory).map_err(|e| e.to_string())?;

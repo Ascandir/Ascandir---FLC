@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Ascandir FLC
+Comment=Foundry VTT mit Dateispeicher
+Exec={{exec}}
+Icon={{icon}}
+Terminal=false
+Categories=Game;RolePlaying;

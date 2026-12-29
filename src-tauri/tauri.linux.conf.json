@@ -1,0 +1,10 @@
+{
+	"productName": "Ascandir-FLC",
+	"bundle": {
+		"linux": {
+			"deb": {
+				"desktopTemplate": "installer/ascandir-flc.desktop"
+			}
+		}
+	}
+}

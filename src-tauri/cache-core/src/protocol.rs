@@ -77,6 +77,12 @@ struct Plan {
 }
 
 #[derive(Deserialize)]
+struct World {
+    title: Option<String>,
+    cover: Option<String>,
+}
+
+#[derive(Deserialize)]
 struct Verified {
     #[serde(default)]
     fresh: Vec<String>,
@@ -118,6 +124,9 @@ impl Cache {
         if let Some(command) = url.path().strip_prefix(PREFIX) {
             return Some(self.command(&url, command, request));
         }
+        if request.method == "POST" && url.path().ends_with("/upload") {
+            self.expire_media(&origin_of(&url));
+        }
         if !self.is_enabled() || request.method != "GET" {
             return None;
         }
@@ -152,6 +161,12 @@ impl Cache {
             "verified" => parse(request).map(|verified: Verified| {
                 self.mark_verified(&origin, &keys(url, &verified.fresh), now());
                 self.remove(&origin, &keys(url, &verified.gone));
+                json!({})
+            }),
+            "world" => parse(request).map(|world: World| {
+                let title = world.title.filter(|title| title.chars().count() <= 200);
+                let cover = world.cover.and_then(|cover| same_origin(url, &cover));
+                self.describe(&origin, title, cover.map(|cover| key_of(&cover)));
                 json!({})
             }),
             "put" => self.put(url, &origin, request),

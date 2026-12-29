@@ -34,10 +34,10 @@
 		display: grid;
 		gap: 0.125rem;
 		width: 100%;
-		border: 1px solid var(--border);
+		border: 1px solid var(--line);
 		border-radius: var(--radius);
-		background: var(--card);
-		color: var(--card-foreground);
+		background: var(--surface);
+		color: var(--ink);
 		padding: 0.5rem 0.75rem;
 		font-size: 0.875rem;
 
@@ -47,8 +47,8 @@
 		}
 
 		&[data-variant="destructive"] {
-			border-color: color-mix(in oklab, var(--destructive) 35%, var(--background));
-			background: color-mix(in oklab, var(--destructive) 8%, var(--background));
+			border-color: color-mix(in oklab, var(--destructive) 35%, var(--surface));
+			background: color-mix(in oklab, var(--destructive) 8%, var(--surface));
 			color: var(--destructive);
 
 			& .alert-description {
@@ -71,7 +71,7 @@
 
 	.alert-description {
 		grid-column-start: -2;
-		color: var(--muted-foreground);
+		color: var(--ink-2);
 		white-space: pre-wrap;
 		text-wrap: pretty;
 	}

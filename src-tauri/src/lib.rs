@@ -252,6 +252,7 @@ pub fn run() {
             data_directory,
             startup_server,
             cache::cache_stats,
+            cache::cache_cover,
             cache::cache_open_folder,
             cache::cache_clear
         ])

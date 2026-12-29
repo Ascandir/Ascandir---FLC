@@ -57,7 +57,33 @@ pub struct Entry {
 #[derive(Default, Serialize, Deserialize)]
 struct Index {
     origin: String,
+    /// Name and cover picture of the world played last.
+    #[serde(default)]
+    title: Option<String>,
+    #[serde(default)]
+    cover: Option<String>,
+    /// The last upload from this computer. It may have replaced any file, so stored media has to be
+    /// compared with the server again before its use.
+    #[serde(default)]
+    uploaded_at: u64,
     entries: HashMap<String, Entry>,
+}
+
+impl Index {
+    /// Only pictures of a sane size and in formats without scripts.
+    fn cover_entry(&self) -> Option<&Entry> {
+        let entry = self.entries.get(self.cover.as_ref()?)?;
+        let picture = [
+            "image/webp",
+            "image/png",
+            "image/jpeg",
+            "image/avif",
+            "image/gif",
+        ]
+        .iter()
+        .any(|kind| entry.content_type.starts_with(kind));
+        (picture && entry.size < 40 * 1024 * 1024).then_some(entry)
+    }
 }
 
 struct Origin {
@@ -71,6 +97,9 @@ struct Origin {
 #[derive(Clone, Debug, Serialize)]
 pub struct OriginStats {
     pub origin: String,
+    pub title: Option<String>,
+    /// Whether [`Cache::cover`] has a picture.
+    pub has_cover: bool,
     pub files: usize,
     pub bytes: u64,
 }
@@ -180,7 +209,7 @@ impl Cache {
                 dir: self.root.join(hash(origin)),
                 index: Index {
                     origin: origin.to_string(),
-                    entries: HashMap::new(),
+                    ..Index::default()
                 },
                 dirty: false,
                 lease_start: 0,
@@ -194,14 +223,45 @@ impl Cache {
         }
     }
 
+    /// Has media compared with the server again, see `Index::uploaded_at`.
+    pub(crate) fn expire_media(&self, origin: &str) {
+        if let Some(origin) = self.lock().origins.get_mut(origin) {
+            origin.index.uploaded_at = now() + 1;
+            origin.dirty = true;
+        }
+    }
+
+    pub(crate) fn describe(&self, origin: &str, title: Option<String>, cover: Option<String>) {
+        if let Some(origin) = self.lock().origins.get_mut(origin) {
+            origin.index.title = title;
+            origin.index.cover = cover;
+            origin.dirty = true;
+        }
+    }
+
+    /// The cover picture of the world played last on `origin`.
+    pub fn cover(&self, origin: &str) -> Option<Vec<u8>> {
+        let path = {
+            let state = self.lock();
+            let origin = state.origins.get(origin)?;
+            let entry = origin.index.cover_entry()?;
+            origin.dir.join("files").join(&entry.file)
+        };
+        fs::read(path).ok()
+    }
+
     /// Opens the stored file for `url` if it may be used right now.
     pub(crate) fn lookup(&self, url: &Url) -> Option<(Entry, File)> {
         let kind = kind_of(url)?;
         let key = key_of(url);
         let mut state = self.lock();
         let origin = state.origins.get_mut(&origin_of(url))?;
+        let uploaded_at = origin.index.uploaded_at;
         let entry = origin.index.entries.get_mut(&key)?;
         let now = now();
+        if kind == Kind::Media && entry.verified_at < uploaded_at {
+            return None;
+        }
         if kind == Kind::Code
             && (entry.verified_at < origin.lease_start
                 || now.saturating_sub(entry.verified_at) > CODE_LEASE_MS)
@@ -250,6 +310,7 @@ impl Cache {
         let origin = state.origins.get_mut(&origin_of(url))?;
         let now = now();
         let lease_start = origin.lease_start;
+        let uploaded_at = origin.index.uploaded_at;
         let entry = origin.index.entries.get_mut(&key_of(url))?;
         // The page asks about files it uses or that belong to the world, so keep them around.
         entry.used_at = now;
@@ -259,7 +320,10 @@ impl Cache {
                 entry.verified_at < lease_start
                     || now.saturating_sub(entry.verified_at) > CODE_LEASE_MS / 2
             }
-            Kind::Media => now.saturating_sub(entry.verified_at) > max_age_ms,
+            Kind::Media => {
+                entry.verified_at < uploaded_at
+                    || now.saturating_sub(entry.verified_at) > max_age_ms
+            }
         };
         Some((entry.clone(), stale))
     }
@@ -405,6 +469,8 @@ impl Cache {
             .filter(|origin| !origin.index.entries.is_empty())
             .map(|origin| OriginStats {
                 origin: origin.index.origin.clone(),
+                title: origin.index.title.clone(),
+                has_cover: origin.index.cover_entry().is_some(),
                 files: origin.index.entries.len(),
                 bytes: origin.index.entries.values().map(|entry| entry.size).sum(),
             })

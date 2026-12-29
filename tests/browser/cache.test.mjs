@@ -77,7 +77,7 @@ try {
 
 	let page = await open();
 	await visit(page, "/game");
-	const expected = 60 * 6 + 4;
+	const expected = 60 * 6 + 6;
 	await until("everything stored", () => {
 		try {
 			return Object.keys(stats()).length === expected;

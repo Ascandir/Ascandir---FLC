@@ -76,7 +76,7 @@ jobs:
       options: --privileged
     steps:
       - run: |
-          pacman -Syu --noconfirm --needed base-devel nodejs xorg-server-xvfb imagemagick ttf-dejavu dbus git
+          pacman -Syu --noconfirm --needed base-devel nodejs xorg-server-xvfb imagemagick ttf-dejavu dbus git openbox xdotool gtk3 python-gobject
           useradd -m builder
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v8
@@ -106,7 +106,7 @@ jobs:
           binary=$(pacman -Qlq ascandir-flc | grep -E '^/usr/bin/.+' | head -1)
           mkdir -p shots
           chown -R builder .
-          runuser -u builder -- dbus-run-session -- xvfb-run -a -s "-screen 0 1600x1000x24" node tests/browser/app.test.mjs "$binary"
+          runuser -u builder -- dbus-run-session -- xvfb-run -a -s "-screen 0 1600x1000x24" node tests/browser/app.test.mjs "$binary" /home/builder/.local/share/com.ascandir.flc
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -143,7 +143,7 @@ jobs:
         shell: pwsh
         run: |
           $exe = Get-ChildItem 'D:\Spiele\Ascandir FLC\*.exe' | Where-Object Name -NotLike 'unins*' | Select-Object -First 1
-          node tests/browser/app.test.mjs $exe.FullName
+          node tests/browser/app.test.mjs $exe.FullName 'D:\Spiele\Ascandir FLC\data'
           if ($LASTEXITCODE) { exit 1 }
           Get-ChildItem 'D:\Spiele\Ascandir FLC\data'
           if (Test-Path "$env:APPDATA\com.ascandir.flc") { Get-ChildItem -Recurse "$env:APPDATA\com.ascandir.flc" }

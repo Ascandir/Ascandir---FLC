@@ -1,7 +1,5 @@
 import { PersistedStore, STORE_FILES } from "#lib/scripts/storage.svelte.js";
 
-export const incognito = new PersistedStore<boolean>(STORE_FILES.settings, "incognito", false);
-
 export interface CacheSettings {
 	/** Keep the files of the servers on this computer. */
 	enabled: boolean;
@@ -15,3 +13,6 @@ export const cacheSettings = new PersistedStore<CacheSettings>(STORE_FILES.setti
 	world: true,
 	maxGib: 20
 });
+
+/** The server shown when the app starts. */
+export const lastSelected = new PersistedStore<string>(STORE_FILES.settings, "selected", "");

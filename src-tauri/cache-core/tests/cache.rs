@@ -276,3 +276,34 @@ fn a_damaged_file_goes_to_the_server() {
     std::fs::write(file, b"f").unwrap();
     assert!(get(&cache, "/a.png").is_none());
 }
+
+#[test]
+fn an_upload_may_have_replaced_any_picture() {
+    let dir = Dir::new("upload");
+    let cache = Cache::open(&dir.0, "secret", 1 << 30);
+    put(&cache, "/tokens/me.webp", b"old");
+    put(&cache, "/a.js", b"code");
+    assert!(send(&cache, "POST", &format!("{HOST}/upload"), &[], b"").is_none());
+    assert!(get(&cache, "/tokens/me.webp").is_none());
+    assert!(get(&cache, "/a.js").is_some());
+    let plan = command(&cache, "plan", r#"{"world":["/tokens/me.webp"]}"#);
+    assert_eq!(plan["check"][0]["url"], "/tokens/me.webp");
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    put(&cache, "/tokens/me.webp", b"new");
+    assert_eq!(get(&cache, "/tokens/me.webp").unwrap(), b"new");
+}
+
+#[test]
+fn remembers_the_world_and_its_cover() {
+    let dir = Dir::new("world");
+    let cache = Cache::open(&dir.0, "secret", 1 << 30);
+    put(&cache, "/worlds/w/cover.webp", b"picture");
+    command(
+        &cache,
+        "world",
+        r#"{"title":"Die Küste","cover":"/worlds/w/cover.webp"}"#,
+    );
+    // Stored as text/plain by `put`, so it is not a picture.
+    assert_eq!(cache.stats()[0].title.as_deref(), Some("Die Küste"));
+    assert!(!cache.stats()[0].has_cover);
+}

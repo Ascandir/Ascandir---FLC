@@ -41,16 +41,10 @@ export function addServer(data: NodeserverPartial) {
 		return { error: z.prettifyError(result.error) };
 	}
 
-	nodeservers.current = [
-		{
-			id: nanoid(),
-			order: 0,
-			...result.data
-		},
-		...nodeservers.current
-	];
+	const server = { order: 0, ...result.data, id: result.data.id ?? nanoid() };
+	nodeservers.current = [server, ...nodeservers.current];
 
-	return result;
+	return { data: server };
 }
 
 export function deleteServer(id: string) {

@@ -10,6 +10,8 @@
 	const used = new Set();
 	const own = new Set();
 	const failed = new Set();
+	// Set by uploads, which may replace any picture, such as the token of a character.
+	let uploaded = false;
 
 	const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 	const keyOf = (url) => {
@@ -25,7 +27,9 @@
 	new PerformanceObserver((list) => {
 		for (const { name } of list.getEntries()) {
 			const key = keyOf(name);
-			if (key && !key.startsWith("/__flc/") && !own.has(key)) used.add(key);
+			if (!key || key.startsWith("/__flc/")) continue;
+			if (/\/upload$/.test(key)) uploaded = true;
+			else if (!own.has(key)) used.add(key);
 		}
 	}).observe({ type: "resource", buffered: true });
 
@@ -215,6 +219,10 @@
 		while (!window.game?.ready) await sleep(500);
 		await sleep(3000);
 
+		const { title, background } = window.game.world ?? {};
+		const cover = background ? keyOf(background) : null;
+		if (cover) used.add(cover);
+
 		const known = new Set();
 		let announced = false;
 		let world = config.world ? await worldFiles() : [];
@@ -238,8 +246,15 @@
 				// Kind to the server: the others are playing on it.
 				await download(plan.world, 3, "default");
 				world = [];
+				await command("world", { title, cover });
 			}
 			await sleep(20000);
+			if (uploaded) {
+				uploaded = false;
+				known.clear();
+				failed.clear();
+				if (config.world) world = await worldFiles();
+			}
 		}
 	}
 

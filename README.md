@@ -4,7 +4,7 @@ Ein schlanker Client für Foundry VTT, der sich merkt, was er schon geladen hat.
 
 Basiert auf dem [Foundry Lightweight Client (FLC)](https://github.com/phenomen/flc) von phenomen (MIT-Lizenz). Fehler in dieser Fassung bitte hier melden, nicht beim Original.
 
-![Serverliste](docs/server.png)
+![Startansicht mit dem Bild der eigenen Welt](docs/server.png)
 
 ## Installation
 
@@ -31,7 +31,7 @@ Nicht gespeichert wird die Welt selbst (Werte, Chat, Positionen). Die ändert si
 
 **Bleibt es aktuell?** Skripte, Stile und Übersetzungen werden nach jedem Anmelden nur dann vom PC genommen, wenn der Server bestätigt hat, dass sie unverändert sind. Bilder und Sounds kommen sofort vom PC und werden im Hintergrund geprüft. Hat sich etwas geändert, meldet FLC das im Spiel. Strg+F5 lädt immer alles neu.
 
-Unter CachyOS liegen die Dateien in `~/.cache/com.ascandir.flc/foundry-files`. Der Reiter „Speicher“ zeigt die Größe, begrenzt und löscht sie.
+Unter CachyOS liegen die Dateien in `~/.cache/com.ascandir.flc/foundry-files`. Unter „Einstellungen“ siehst du die Größe und kannst sie begrenzen oder löschen.
 
 ## Sicherheit
 
