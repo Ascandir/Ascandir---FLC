@@ -125,6 +125,13 @@ export async function startFoundry({
 				next = undefined;
 				return;
 			}
+			if (path === "/api/status") {
+				response.writeHead(200, {
+					"content-type": "application/json",
+					"access-control-allow-origin": "*"
+				});
+				return response.end('{"active":true,"version":"14.365","system":"dnd5e","users":4}');
+			}
 			if (path === "/upload" && request.method === "POST") {
 				const parts = [];
 				request.on("data", (data) => parts.push(data));

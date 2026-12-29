@@ -2,18 +2,20 @@
 
 use std::collections::HashSet;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, Once};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use flc_cache::{Cache, OriginStats};
 use serde::Deserialize;
-use tauri::{AppHandle, State, Url};
+use tauri::{AppHandle, State, Url, WebviewWindow};
 use tauri_plugin_opener::OpenerExt;
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-mod cef;
+#[path = "cef.rs"]
+mod engine;
 #[cfg(target_os = "windows")]
-mod webview2;
+#[path = "webview2.rs"]
+mod engine;
 
 const GIB: u64 = 1024 * 1024 * 1024;
 
@@ -46,8 +48,6 @@ pub struct FileCache {
     directory: PathBuf,
     cache: Arc<Cache>,
     hosts: Hosts,
-    #[cfg_attr(target_os = "windows", allow(dead_code))]
-    registered: Once,
 }
 
 impl FileCache {
@@ -69,7 +69,6 @@ impl FileCache {
             directory,
             cache,
             hosts: Hosts::default(),
-            registered: Once::new(),
         }
     }
 
@@ -78,7 +77,7 @@ impl FileCache {
     }
 
     /// Prepares the cache for a server window. Returns the script the window has to run.
-    pub fn prepare(&self, _app: &AppHandle, url: &Url, options: CacheOptions) -> Option<String> {
+    pub fn prepare(&self, url: &Url, options: CacheOptions) -> Option<String> {
         self.cache.set_enabled(options.enabled);
         if !options.enabled {
             return None;
@@ -92,9 +91,6 @@ impl FileCache {
             None => url.host_str()?.to_string(),
         };
         self.hosts.insert(host.clone());
-        #[cfg(any(target_os = "macos", target_os = "linux"))]
-        self.registered
-            .call_once(|| cef::register(_app, &self.cache, &self.hosts));
 
         let config = serde_json::json!({
             "token": self.cache.token(),
@@ -104,10 +100,9 @@ impl FileCache {
         Some(include_str!("page.js").replacen("= __FLC__;", &format!("= {config};"), 1))
     }
 
-    /// WebView2 has no place shared by all windows, so every window is connected on its own.
-    #[cfg(target_os = "windows")]
-    pub fn connect(&self, window: &tauri::WebviewWindow) -> tauri::Result<()> {
-        webview2::connect(window, &self.cache, &self.hosts)
+    /// Lets the cache answer the requests of a server window.
+    pub fn connect(&self, window: &WebviewWindow) -> tauri::Result<()> {
+        engine::connect(window, &self.cache, &self.hosts)
     }
 }
 

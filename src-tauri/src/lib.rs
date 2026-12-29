@@ -57,8 +57,7 @@ async fn open_webview(
     let cache_script = if incognito {
         None
     } else {
-        app.state::<cache::FileCache>()
-            .prepare(&app, &url, cache_options)
+        app.state::<cache::FileCache>().prepare(&url, cache_options)
     };
 
     let builder = WebviewWindowBuilder::new(&app, &new_id, tauri::WebviewUrl::External(url))
@@ -134,15 +133,11 @@ async fn open_webview(
         let _ = window.center();
     }
 
-    #[cfg(target_os = "windows")]
     if cached {
         app.state::<cache::FileCache>()
             .connect(&window)
             .map_err(|e| format!("Failed to connect the cache: {}", e))?;
     }
-    #[cfg(not(target_os = "windows"))]
-    let _ = (cached, &window);
-
     #[cfg(target_os = "windows")]
     downloads::ask_where_to_save(&window)
         .map_err(|e| format!("Failed to set up downloads: {}", e))?;

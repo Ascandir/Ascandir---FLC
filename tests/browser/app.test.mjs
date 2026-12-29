@@ -81,7 +81,7 @@ try {
 	await until("game loaded again", () => reports().length === 1);
 	const [report] = reports();
 	const requested = foundry.log
-		.filter((r) => !r.report && !/^\/(test\/|upload|worlds\/w\/tokens\/)/.test(r.path))
+		.filter((r) => !r.report && !/^\/(test\/|api\/|upload|worlds\/w\/tokens\/)/.test(r.path))
 		.map((r) => r.path);
 	console.log("second visit:", report, requested.length, "request(s)");
 	assert.deepEqual(requested, ["/game"]);

@@ -3,33 +3,36 @@
 
 use std::fs::File;
 use std::io::{Cursor, Read, Seek, SeekFrom};
-use std::sync::{Arc, Mutex, mpsc};
-use std::time::Duration;
+use std::sync::{Arc, Mutex};
 
 use cef::*;
 use flc_cache::{Body, Cache, Request as CacheRequest, Response as CacheResponse};
-use tauri::{AppHandle, Manager};
+use tauri::WebviewWindow;
 
 use super::Hosts;
 
-/// Windows without their own profile share the global context, incognito windows don't. So those
-/// keep their "fresh, unshared cache".
-pub fn register(app: &AppHandle, cache: &Arc<Cache>, hosts: &Hosts) {
+/// Every window has a request context of its own, which is where the factories have to go.
+pub fn connect(window: &WebviewWindow, cache: &Arc<Cache>, hosts: &Hosts) -> tauri::Result<()> {
     let (cache, hosts) = (cache.clone(), hosts.clone());
-    let (sender, receiver) = mpsc::channel();
-    let task = move || {
+    window.with_webview(move |webview| {
+        let context = webview
+            .downcast_ref::<tauri_runtime_cef::Webview>()
+            .and_then(|webview| webview.browser().host())
+            .and_then(|host| host.request_context());
         for scheme in ["http", "https"] {
             let mut factory = CacheHandlerFactory::new(cache.clone(), hosts.clone());
-            if register_scheme_handler_factory(Some(&scheme.into()), None, Some(&mut factory)) == 0
-            {
+            let done = context.as_ref().is_some_and(|context| {
+                context.register_scheme_handler_factory(
+                    Some(&scheme.into()),
+                    None,
+                    Some(&mut factory),
+                ) != 0
+            });
+            if !done {
                 eprintln!("The file cache is not available for {scheme}");
             }
         }
-        let _ = sender.send(());
-    };
-    if app.run_on_main_thread(task).is_ok() {
-        let _ = receiver.recv_timeout(Duration::from_secs(5));
-    }
+    })
 }
 
 fn header(request: &Request, name: &str) -> Option<String> {

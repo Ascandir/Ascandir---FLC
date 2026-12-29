@@ -135,7 +135,7 @@
 		<SettingsIcon aria-hidden="true" />
 		<span class="label">Einstellungen</span>
 		{#if update.latest}
-			<span class="news">Update da</span>
+			<span class="news">Update</span>
 		{/if}
 	</button>
 </nav>
