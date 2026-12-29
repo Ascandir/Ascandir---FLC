@@ -76,7 +76,7 @@ jobs:
       options: --privileged
     steps:
       - run: |
-          pacman -Syu --noconfirm --needed base-devel nodejs xorg-server-xvfb imagemagick ttf-dejavu dbus git openbox xdotool gtk3 python-gobject python-pyqt6
+          pacman -Syu --noconfirm --needed base-devel nodejs xorg-server-xvfb imagemagick ttf-dejavu dbus git openbox xdotool gtk3 python-gobject python-pyqt6 xclip
           useradd -m builder
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v8

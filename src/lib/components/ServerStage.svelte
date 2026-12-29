@@ -6,12 +6,15 @@
 		KeyRoundIcon,
 		PencilIcon,
 		RefreshCwIcon,
+		Trash2Icon,
 		TriangleAlertIcon
 	} from "@lucide/svelte";
+	import { createConfirm } from "@ui-sdk/svelte/alert-dialog";
 	import { Button } from "@ui-sdk/svelte/button";
 	import { DialogTrigger, type DialogController } from "@ui-sdk/svelte/dialog";
 
 	import Alert from "#lib/components/ui/Alert.svelte";
+	import ConfirmDelete from "#lib/components/ui/ConfirmDelete.svelte";
 	import Tip from "#lib/components/ui/Tip.svelte";
 	import { cache, formatBytes } from "#lib/scripts/cache.svelte.js";
 	import type { Server } from "#lib/scripts/servers.svelte.js";
@@ -36,6 +39,7 @@
 		return count === 1 ? "Online, 1 Spieler ist da" : `Online, ${count} Spieler sind da`;
 	});
 
+	const confirmClear = createConfirm<{ label: string }>();
 	let error = $state("");
 	let copied = $state(false);
 	let copiedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -48,6 +52,12 @@
 		} catch (reason) {
 			error = String(reason);
 		}
+	}
+
+	async function clear() {
+		if (!stored) return;
+		const label = `Gespeicherte Dateien von ${server.label}`;
+		if (await confirmClear({ label })) await cache.clear(stored.origin);
 	}
 
 	async function copyPassword() {
@@ -165,12 +175,29 @@
 				</div>
 			{/if}
 			<div>
-				<dt>Auf diesem PC</dt>
-				<dd>{stored ? formatBytes(stored.bytes) : "noch nichts"}</dd>
+				<dt>Auf diesem PC gespeichert</dt>
+				<dd class="stored">
+					{#if stored}
+						{formatBytes(stored.bytes)}
+						<Button
+							data-variant="ghost"
+							data-size="sm"
+							onclick={clear}>
+							<Trash2Icon aria-hidden="true" />
+							Leeren
+						</Button>
+					{:else}
+						noch nichts
+					{/if}
+				</dd>
 			</div>
 		</dl>
 	</div>
 </div>
+
+<ConfirmDelete
+	confirm={confirmClear}
+	description="Beim nächsten Beitreten werden sie wieder vom Server geladen." />
 
 <style>
 	.stage {
@@ -285,6 +312,13 @@
 
 		& dd {
 			font-variant-numeric: tabular-nums;
+		}
+
+		& .stored {
+			display: flex;
+			align-items: center;
+			gap: 0.375rem;
+			height: 1.5rem;
 		}
 	}
 </style>

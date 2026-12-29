@@ -149,6 +149,23 @@ try {
 		await drag([window.x + 90, window.y + 330], target);
 		await until("actor dropped", () => reports().length > before, 15);
 		assert.deepEqual(reports().at(-1).drop, { text: "Actor.1" });
+
+		// Typing, and the clipboard in both directions.
+		const clipboard = spawn("xclip", ["-selection", "clipboard", "-quiet"]);
+		clipboard.stdin.end("Text aus dem Editor");
+		helpers.push(clipboard);
+		await wait(1000);
+		mouse("mousemove", window.x + 500, window.y + 65, "click", 1);
+		await wait(500);
+		mouse("key", "a");
+		mouse("key", "ctrl+v");
+		const pasted = "aText aus dem Editor";
+		await until("typed and pasted", () => reports().at(-1).typed === pasted, 10);
+		mouse("key", "ctrl+a");
+		mouse("key", "ctrl+c");
+		await wait(1000);
+		const copied = execFileSync("xclip", ["-selection", "clipboard", "-o"], { timeout: 5000 });
+		assert.equal(String(copied), pasted);
 	}
 
 	// An updated module arrives right away.

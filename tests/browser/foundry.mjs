@@ -112,7 +112,12 @@ export async function startFoundry({
 		const actor = Object.assign(document.createElement("div"), { draggable: true, textContent: "Actor" });
 		actor.style = "position: fixed; left: 40px; top: 300px; width: 100px; height: 60px; background: #ccc";
 		actor.addEventListener("dragstart", (event) => event.dataTransfer.setData("text/plain", "Actor.1"));
-		document.body.append(actor, "Loaded after " + Math.round(window.readyAfter) + " ms");
+		const field = document.createElement("input");
+		field.style = "position: fixed; left: 400px; top: 50px; width: 300px; height: 30px";
+		field.addEventListener("input", () =>
+			fetch("/test/report", { method: "POST", body: JSON.stringify({ typed: field.value }) })
+		);
+		document.body.append(actor, field, "Loaded after " + Math.round(window.readyAfter) + " ms");
 		await fetch("/test/report", { method: "POST", body: JSON.stringify({
 			ms: Math.round(window.readyAfter), loaded: window.loaded, version: window.version, notice: window.notice, range, attacks, uploaded
 		}) });

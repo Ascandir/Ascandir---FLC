@@ -1,8 +1,8 @@
 mod cache;
 mod downloads;
-#[cfg(target_os = "linux")]
-mod drop_relay;
 mod paths;
+#[cfg(target_os = "linux")]
+mod x11_bridge;
 
 use tauri::webview::{NewWindowResponse, WebviewWindowBuilder};
 use tauri::{AppHandle, LogicalSize, Manager};
@@ -112,8 +112,9 @@ async fn open_webview(
     };
 
     #[cfg(target_os = "linux")]
-    let builder =
-        builder.initialization_script_for_all_frames(include_str!("linux-select-dropdown.js"));
+    let builder = builder
+        .initialization_script_for_all_frames(include_str!("linux-select-dropdown.js"))
+        .initialization_script(include_str!("linux-drag-drop.js"));
 
     #[cfg(target_os = "windows")]
     let builder = builder
@@ -141,7 +142,7 @@ async fn open_webview(
             .map_err(|e| format!("Failed to connect the cache: {}", e))?;
     }
     #[cfg(target_os = "linux")]
-    let _ = app.run_on_main_thread(move || drop_relay::connect(&window));
+    let _ = app.run_on_main_thread(move || x11_bridge::connect(&window));
 
     #[cfg(target_os = "windows")]
     downloads::ask_where_to_save(&window)
@@ -173,7 +174,10 @@ fn open_main_window(app: &AppHandle) -> tauri::Result<()> {
     let builder = WebviewWindowBuilder::from_config(app, config)?;
     #[cfg(target_os = "windows")]
     let builder = builder.data_directory(webview_data(app)?);
-    builder.build()?;
+    let window = builder.build()?;
+    #[cfg(target_os = "linux")]
+    x11_bridge::connect(&window);
+    let _ = window;
     Ok(())
 }
 
