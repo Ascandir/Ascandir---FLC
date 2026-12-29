@@ -245,7 +245,10 @@ pub fn run() {
     }
 
     #[cfg(target_os = "linux")]
-    x11_bridge::wait_for_server(true);
+    {
+        x11_bridge::name_program();
+        x11_bridge::wait_for_server(true);
+    }
 
     tauri::Builder::default()
         .runtime(webview_runtime())

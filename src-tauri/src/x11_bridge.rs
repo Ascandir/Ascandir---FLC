@@ -12,6 +12,9 @@
 //! - *Moving and resizing* a window without a frame: GTK would need to have seen the mouse button
 //!   go down, which Chromium did instead.
 //!
+//! It also tells the desktop which program the windows belong to, for the icon in the task bar and
+//! for pinning it there.
+//!
 //! See <https://www.freedesktop.org/wiki/Specifications/XDND/> and
 //! <https://tronche.com/gui/x/icccm/sec-4.html#s-4.1.7>.
 
@@ -46,6 +49,8 @@ struct Atoms {
     protocols: xlib::Atom,
     take_focus: xlib::Atom,
     move_resize: xlib::Atom,
+    desktop_file: xlib::Atom,
+    utf8: xlib::Atom,
     aware: xlib::Atom,
     enter: xlib::Atom,
     position: xlib::Atom,
@@ -81,6 +86,14 @@ pub fn wait_for_server(wait: bool) {
     }
 }
 
+/// The name of the menu entry, `ascandir-flc.desktop`, without its ending.
+const APP_ID: &CStr = c"ascandir-flc";
+
+/// GTK puts this name on every window (`WM_CLASS`), so it has to be set before GTK starts.
+pub fn name_program() {
+    glib::set_prgname(APP_ID.to_str().ok());
+}
+
 fn xid(window: &WebviewWindow) -> Option<c_ulong> {
     match window.window_handle().ok()?.as_raw() {
         RawWindowHandle::Xlib(handle) => Some(handle.window),
@@ -100,6 +113,7 @@ pub fn connect(window: &WebviewWindow) {
         }
         match bridge {
             Some(bridge) => {
+                bridge.name_window(outer);
                 bridge.windows.insert(outer, Drag::default());
             }
             None => eprintln!("Keyboard and drops may not work in this window: no X11 display"),
@@ -131,6 +145,8 @@ impl Bridge {
                 protocols: atom(c"WM_PROTOCOLS"),
                 take_focus: atom(c"WM_TAKE_FOCUS"),
                 move_resize: atom(c"_NET_WM_MOVERESIZE"),
+                desktop_file: atom(c"_KDE_NET_WM_DESKTOP_FILE"),
+                utf8: atom(c"UTF8_STRING"),
                 aware: atom(c"XdndAware"),
                 enter: atom(c"XdndEnter"),
                 position: atom(c"XdndPosition"),
@@ -222,6 +238,28 @@ impl Bridge {
 }
 
 impl Bridge {
+    /// KDE's own way to connect a window with its menu entry.
+    fn name_window(&self, window: c_ulong) {
+        let name = APP_ID.to_bytes();
+        self.display.error_trap_push();
+        // SAFETY: the display is alive, and errors about windows that are gone are trapped.
+        unsafe {
+            let x = self.display.xdisplay().cast::<xlib::Display>();
+            (self.xlib.XChangeProperty)(
+                x,
+                window,
+                self.atoms.desktop_file,
+                self.atoms.utf8,
+                8,
+                xlib::PropModeReplace,
+                name.as_ptr(),
+                name.len() as c_int,
+            );
+            (self.xlib.XFlush)(x);
+        }
+        self.display.error_trap_pop_ignored();
+    }
+
     /// Gives the keyboard to Chromium. Returns whether there was a window to give it to.
     fn focus_inner(&self, outer: c_ulong, time: xlib::Time) -> bool {
         self.display.error_trap_push();

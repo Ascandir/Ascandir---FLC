@@ -2,7 +2,7 @@
 // cache does: `node app.test.mjs <program> <data directory>`. The pages report back what they saw.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { startFoundry } from "./foundry.mjs";
 
@@ -54,6 +54,23 @@ function geometry(name) {
 	const values = String(execFileSync("xdotool", ["getwindowgeometry", "--shell", id]));
 	const read = (key) => Number(values.match(new RegExp(`${key}=(-?\\d+)`))[1]);
 	return { x: read("X"), y: read("Y"), width: read("WIDTH"), height: read("HEIGHT") };
+}
+
+/** Whether the desktop can tell which program a window belongs to. */
+function checkIdentity(name) {
+	const id = String(execFileSync("xdotool", ["search", "--onlyvisible", "--name", name]))
+		.trim()
+		.split("\n")
+		.at(-1);
+	const names = ["WM_CLASS", "_KDE_NET_WM_DESKTOP_FILE", "_GTK_APPLICATION_ID"];
+	const properties = String(execFileSync("xprop", ["-id", id, ...names]));
+	console.log(properties);
+	assert.match(properties, /WM_CLASS\(STRING\) = "ascandir-flc", "ascandir-flc"/i);
+	assert.match(properties, /_KDE_NET_WM_DESKTOP_FILE\(UTF8_STRING\) = "ascandir-flc"/);
+	const entry = readFileSync("/usr/share/applications/ascandir-flc.desktop", "utf8");
+	assert.match(entry, /^StartupWMClass=ascandir-flc$/m);
+	const [, icon] = entry.match(/^Icon=(.+)$/m);
+	assert.ok(existsSync(`/usr/share/icons/hicolor/128x128/apps/${icon}.png`), `icon ${icon}`);
 }
 
 /** Whether Chromium's window is inside the window, in full size. */
@@ -138,6 +155,8 @@ try {
 	screenshot("1-spiel");
 
 	if (!windows) {
+		checkIdentity("^Foundry VTT");
+
 		// Pictures dragged in from a file manager, as for a new token.
 		const picture = new URL("covers/wald.webp", import.meta.url).pathname;
 		const window = geometry("^Foundry VTT");
@@ -200,6 +219,9 @@ try {
 	await wait(10000);
 	assert.equal(exited, false);
 	screenshot("2-start");
+
+	// The task bar finds icon and menu entry by this name.
+	if (!windows) checkIdentity("^Ascandir FLC$");
 
 	// Windows used to stay black now and then.
 	if (!windows) {

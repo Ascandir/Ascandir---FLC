@@ -5,4 +5,5 @@ Comment=Foundry VTT mit Dateispeicher
 Exec={{exec}}
 Icon={{icon}}
 Terminal=false
+StartupWMClass=ascandir-flc
 Categories=Game;RolePlaying;

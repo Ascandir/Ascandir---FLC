@@ -76,7 +76,7 @@ jobs:
       options: --privileged
     steps:
       - run: |
-          pacman -Syu --noconfirm --needed base-devel nodejs xorg-server-xvfb imagemagick ttf-dejavu dbus git openbox xdotool gtk3 python-gobject python-pyqt6 xclip xorg-xwininfo
+          pacman -Syu --noconfirm --needed base-devel nodejs xorg-server-xvfb imagemagick ttf-dejavu dbus git openbox xdotool gtk3 python-gobject python-pyqt6 xclip xorg-xwininfo xorg-xprop
           useradd -m builder
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v8
@@ -96,7 +96,7 @@ jobs:
       - name: Installieren
         run: |
           pacman -U --noconfirm out/*.pkg.tar.zst
-          pacman -Ql ascandir-flc | grep -E 'bin/|desktop|sandbox'
+          pacman -Ql ascandir-flc | grep -E 'bin/|desktop|sandbox|icons/.*png'
           for file in $(pacman -Qlq ascandir-flc | grep -E '/bin/|libcef.so$'); do
             [ -f "$file" ] || continue
             if ldd "$file" | grep 'not found' | grep -v libcef; then exit 1; fi

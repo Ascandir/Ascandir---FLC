@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.1.1
+
+- **CachyOS/Linux:** Offene Fenster zeigen das Ascandir-Symbol in der Taskleiste, und die App lässt sich dort anheften.
+
 ## 0.1.0
 
 Erste Fassung, auf Basis von [FLC 9.0.11](https://github.com/phenomen/flc) von phenomen.
