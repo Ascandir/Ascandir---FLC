@@ -43,6 +43,37 @@ async function until(what, test, seconds = 90) {
 	throw new Error(`Not reached: ${what}`);
 }
 
+const mouse = (...args) => execFileSync("xdotool", args.map(String));
+
+/** Position and size of a window without the frame around it. */
+function geometry(name) {
+	const id = String(execFileSync("xdotool", ["search", "--onlyvisible", "--name", name]))
+		.trim()
+		.split("\n")
+		.at(-1);
+	const values = String(execFileSync("xdotool", ["getwindowgeometry", "--shell", id]));
+	const read = (key) => Number(values.match(new RegExp(`${key}=(-?\\d+)`))[1]);
+	return { x: read("X"), y: read("Y"), width: read("WIDTH"), height: read("HEIGHT") };
+}
+
+async function drag([fromX, fromY], [toX, toY]) {
+	mouse("mousemove", fromX, fromY);
+	await wait(200);
+	mouse("mousedown", 1);
+	const steps = 20;
+	for (let step = 1; step <= steps; step++) {
+		await wait(60);
+		const part = step / steps;
+		mouse(
+			"mousemove",
+			Math.round(fromX + (toX - fromX) * part),
+			Math.round(fromY + (toY - fromY) * part)
+		);
+	}
+	await wait(700);
+	mouse("mouseup", 1);
+}
+
 /** Saves the screen, and prints it so that it can be looked at from the log alone. */
 function screenshot(name) {
 	const file = `shots/${name}.jpg`;
@@ -93,25 +124,31 @@ try {
 	}
 	screenshot("1-spiel");
 
-	// A picture dragged in from the file manager, as for a new token.
 	if (!windows) {
+		// Pictures dragged in from a file manager, as for a new token.
 		const picture = new URL("covers/wald.webp", import.meta.url).pathname;
-		helpers.push(spawn("python3", [join(here, "drag-source.py"), picture], { stdio: "inherit" }));
-		await wait(2000);
-		const mouse = (...args) => execFileSync("xdotool", args.map(String));
-		mouse("mousemove", 60, 30, "mousedown", 1);
-		for (let step = 1; step <= 20; step++) {
-			await wait(60);
-			mouse("mousemove", 60 + step * 37, 30 + step * 25);
+		const window = geometry("^Foundry VTT");
+		const target = [window.x + 700, window.y + 400];
+		for (const source of ["drag-source.py", "drag-qt.py"]) {
+			const helper = spawn("python3", [join(here, source), picture], { stdio: "inherit" });
+			helpers.push(helper);
+			await wait(2500);
+			const before = reports().length;
+			await drag([60, 30], target);
+			await until(`picture dropped from ${source}`, () => reports().length > before, 15);
+			const { drop } = reports().at(-1);
+			console.log("dropped:", drop);
+			assert.equal(drop.name, "wald.webp");
+			assert.equal(drop.size, readFileSync(picture).length);
+			assert.equal(drop.upload, "ok");
+			helper.kill();
+			await wait(500);
 		}
-		await wait(500);
-		mouse("mouseup", 1);
-		await until("picture dropped", () => reports().some((r) => r.drop), 20);
-		const { drop } = reports().find((r) => r.drop);
-		console.log("dropped:", drop);
-		assert.equal(drop.name, "wald.webp");
-		assert.equal(drop.size, readFileSync(picture).length);
-		assert.equal(drop.upload, "ok");
+		// Within Foundry, like an actor from the sidebar onto the map.
+		const before = reports().length;
+		await drag([window.x + 90, window.y + 330], target);
+		await until("actor dropped", () => reports().length > before, 15);
+		assert.deepEqual(reports().at(-1).drop, { text: "Actor.1" });
 	}
 
 	// An updated module arrives right away.
@@ -133,6 +170,31 @@ try {
 	await wait(10000);
 	assert.equal(exited, false);
 	screenshot("2-start");
+
+	// The window's own title bar.
+	if (!windows) {
+		const name = "^Ascandir FLC$";
+		const start = geometry(name);
+		await drag([start.x + 500, start.y + 20], [start.x + 560, start.y + 60]);
+		await wait(1000);
+		const moved = geometry(name);
+		console.log("moved:", start, moved);
+		assert.ok(moved.x > start.x && moved.y > start.y, "can be moved");
+		const click = async (fromRight) => {
+			const { x, y, width } = geometry(name);
+			mouse("mousemove", x + width - fromRight, y + 28, "click", 1);
+			await wait(1500);
+		};
+		await click(73);
+		console.log("maximized:", geometry(name));
+		assert.ok(geometry(name).width > 1500, "can be maximized");
+		await click(73);
+		assert.ok(geometry(name).width < 1500, "can be restored");
+		await click(33);
+		await until("closed", () => exited, 10).catch((error) => {
+			if (!exited) throw error;
+		});
+	}
 	console.log("ok");
 } finally {
 	app?.kill();

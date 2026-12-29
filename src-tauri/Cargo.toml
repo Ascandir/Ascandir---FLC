@@ -58,5 +58,11 @@ tauri-runtime-cef = { version = "3.0.0-alpha.7", features = ["devtools"] }
 # Keep in step with the version tauri-runtime-cef uses.
 cef = "=156.6.1"
 
+# For passing drags on to Chromium. Keep in step with the versions tauri-runtime-cef uses.
+[target.'cfg(target_os = "linux")'.dependencies]
+gdk4-x11 = { version = "0.11", features = ["xlib"] }
+raw-window-handle = "0.6"
+x11-dl = "2.21"
+
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-global-shortcut = "3.0.0-alpha.3"

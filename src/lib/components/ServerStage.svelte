@@ -58,16 +58,6 @@
 	}
 </script>
 
-<div class="edit">
-	<DialogTrigger
-		controller={editor}
-		payload={server}
-		class="glass">
-		<PencilIcon aria-hidden="true" />
-		Bearbeiten
-	</DialogTrigger>
-</div>
-
 <div class="stage">
 	<div class="content">
 		<div class="heading">
@@ -133,6 +123,13 @@
 					{/if}
 				</Button>
 			{/if}
+			<DialogTrigger
+				controller={editor}
+				payload={server}
+				class="glass">
+				<PencilIcon aria-hidden="true" />
+				Bearbeiten
+			</DialogTrigger>
 		</div>
 
 		{#if error}
@@ -176,17 +173,11 @@
 </div>
 
 <style>
-	.edit {
-		position: absolute;
-		top: 1.25rem;
-		right: 1.5rem;
-	}
-
 	.stage {
 		display: grid;
 		align-content: end;
 		min-height: 100svh;
-		padding-top: 5rem;
+		padding-top: 4rem;
 	}
 
 	.content {
@@ -261,7 +252,7 @@
 		flex-wrap: wrap;
 		gap: 0.625rem;
 
-		& :global([data-slot="button"]) {
+		& :global(:is([data-slot="button"], [data-slot="dialog-trigger"])) {
 			height: 2.75rem;
 			padding-inline: 1rem;
 		}

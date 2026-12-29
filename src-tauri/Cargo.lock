@@ -128,7 +128,9 @@ version = "0.1.0"
 dependencies = [
  "cef",
  "flc-cache",
+ "gdk4-x11",
  "rand 0.10.5",
+ "raw-window-handle",
  "serde",
  "serde_json",
  "tauri",
@@ -144,6 +146,7 @@ dependencies = [
  "webview2-com",
  "windows",
  "windows-core",
+ "x11-dl",
 ]
 
 [[package]]

@@ -33,7 +33,9 @@
 <nav
 	class="rail"
 	aria-label="Server">
-	<div class="brand">
+	<div
+		class="brand"
+		data-tauri-drag-region="deep">
 		<Rune />
 		Ascandir
 	</div>
@@ -143,6 +145,7 @@
 <style>
 	.rail {
 		position: fixed;
+		z-index: 2;
 		inset: 0.75rem auto 0.75rem 0.75rem;
 		display: grid;
 		grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);

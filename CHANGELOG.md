@@ -7,7 +7,8 @@ Erste Fassung, auf Basis von [FLC 9.0.11](https://github.com/phenomen/flc) von p
 - **Dateispeicher:** Karten, Tokens, Musik und Module werden auf dem PC gespeichert und beim nächsten Mal von dort geladen. Auf Wunsch lädt FLC die ganze Welt im Hintergrund vor.
 - **Immer aktuell:** Module werden bei jedem Anmelden mit dem Server verglichen. Geänderte Dateien kommen sofort neu.
 - **Eigene Oberfläche** auf Deutsch: Das Hintergrundbild eurer Foundry-Welt füllt das Fenster, „Beitreten“ steht groß davor, die übrigen Server in einer Leiste daneben.
-- Bilder lassen sich wie gewohnt aus dem Dateimanager ins Foundry-Fenster ziehen, etwa in den Tokenizer. Hochgeladene Bilder erscheinen sofort, auch unter altem Namen.
+- Fensterknöpfe und Titelleiste gehören zur Oberfläche.
+- Bilder lassen sich aus dem Dateimanager ins Foundry-Fenster ziehen, etwa in den Tokenizer. Hochgeladene Bilder erscheinen sofort, auch unter altem Namen. Unter Linux ging das Hineinziehen im Original nicht.
 - **Installer** für CachyOS/Arch und Windows. Unter Windows liegen alle Daten im gewählten Installationsordner.
 - **Sicherheit:** Foundry-Seiten haben keinen Zugriff auf das Programm. Zertifikatsfehler und http-Inhalte in https-Seiten werden strenger behandelt als im Original.
 - Die Serverliste des originalen FLC wird beim ersten Start übernommen.

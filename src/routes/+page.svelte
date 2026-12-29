@@ -17,6 +17,7 @@
 	import ServerForm from "#lib/components/ServerForm.svelte";
 	import ServerStage from "#lib/components/ServerStage.svelte";
 	import SettingsView from "#lib/components/SettingsView.svelte";
+	import WindowFrame from "#lib/components/WindowFrame.svelte";
 	import ConfirmDelete from "#lib/components/ui/ConfirmDelete.svelte";
 	import { cache } from "#lib/scripts/cache.svelte.js";
 	import { nodeLauncher } from "#lib/scripts/nodelauncher.svelte.js";
@@ -62,6 +63,8 @@
 <Rail
 	{serverEditor}
 	{localEditor} />
+
+<WindowFrame />
 
 <main>
 	{#if selection.settings}

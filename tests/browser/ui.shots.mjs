@@ -103,6 +103,8 @@ function mock({ empty, selected, covers }) {
 			switch (command) {
 				case "plugin:app|version":
 					return "0.1.0";
+				case "plugin:window|is_maximized":
+					return false;
 				case "data_directory":
 					return "/data";
 				case "plugin:path|join":

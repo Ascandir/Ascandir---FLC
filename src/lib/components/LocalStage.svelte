@@ -63,16 +63,6 @@
 	</div>
 {/snippet}
 
-<div class="edit">
-	<DialogTrigger
-		controller={editor}
-		payload={server}
-		class="glass">
-		<PencilIcon aria-hidden="true" />
-		Bearbeiten
-	</DialogTrigger>
-</div>
-
 <div class="stage">
 	<div class="heading">
 		<h1>{server.label}</h1>
@@ -110,6 +100,13 @@
 				Server starten
 			</Button>
 		{/if}
+		<DialogTrigger
+			controller={editor}
+			payload={server}
+			class="glass">
+			<PencilIcon aria-hidden="true" />
+			Bearbeiten
+		</DialogTrigger>
 	</div>
 
 	{#if chosen && nodeStatus.value.stderrData}
@@ -135,18 +132,12 @@
 </div>
 
 <style>
-	.edit {
-		position: absolute;
-		top: 1.25rem;
-		right: 1.5rem;
-	}
-
 	.stage {
 		display: grid;
 		align-content: end;
 		gap: 1.5rem;
 		min-height: 100svh;
-		padding: 5rem 2.5rem 2.25rem;
+		padding: 4rem 2.5rem 2.25rem;
 	}
 
 	.heading {
@@ -169,7 +160,7 @@
 		display: flex;
 		gap: 0.625rem;
 
-		& :global([data-slot="button"]) {
+		& :global(:is([data-slot="button"], [data-slot="dialog-trigger"])) {
 			height: 2.75rem;
 			padding-inline: 1rem;
 		}

@@ -276,7 +276,7 @@
 		display: grid;
 		gap: 2.5rem;
 		max-width: 46rem;
-		padding: 2.25rem 2.5rem 4rem;
+		padding: 3.5rem 2.5rem 4rem;
 	}
 
 	h1 {

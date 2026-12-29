@@ -104,10 +104,15 @@ export async function startFoundry({
 		addEventListener("drop", async (event) => {
 			event.preventDefault();
 			const file = event.dataTransfer.files[0];
-			const drop = file ? { name: file.name, size: file.size, upload: await upload(file) } : { name: "no file" };
+			const drop = file
+				? { name: file.name, size: file.size, upload: await upload(file) }
+				: { text: event.dataTransfer.getData("text/plain") };
 			await fetch("/test/report", { method: "POST", body: JSON.stringify({ drop }) });
 		});
-		document.body.append("Loaded after " + Math.round(window.readyAfter) + " ms");
+		const actor = Object.assign(document.createElement("div"), { draggable: true, textContent: "Actor" });
+		actor.style = "position: fixed; left: 40px; top: 300px; width: 100px; height: 60px; background: #ccc";
+		actor.addEventListener("dragstart", (event) => event.dataTransfer.setData("text/plain", "Actor.1"));
+		document.body.append(actor, "Loaded after " + Math.round(window.readyAfter) + " ms");
 		await fetch("/test/report", { method: "POST", body: JSON.stringify({
 			ms: Math.round(window.readyAfter), loaded: window.loaded, version: window.version, notice: window.notice, range, attacks, uploaded
 		}) });

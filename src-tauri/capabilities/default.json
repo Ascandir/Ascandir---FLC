@@ -6,6 +6,12 @@
 	"platforms": ["macOS", "windows", "linux"],
 	"permissions": [
 		"core:default",
+		"core:window:allow-start-resize-dragging",
+		"core:window:allow-start-dragging",
+		"core:window:allow-is-maximized",
+		"core:window:allow-internal-toggle-maximize",
+		"core:window:allow-toggle-maximize",
+		"core:window:allow-minimize",
 		"core:webview:allow-set-webview-focus",
 		"core:webview:allow-set-webview-size",
 		"core:webview:allow-set-webview-zoom",

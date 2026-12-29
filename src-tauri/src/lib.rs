@@ -1,5 +1,7 @@
 mod cache;
 mod downloads;
+#[cfg(target_os = "linux")]
+mod drop_relay;
 mod paths;
 
 use tauri::webview::{NewWindowResponse, WebviewWindowBuilder};
@@ -138,6 +140,9 @@ async fn open_webview(
             .connect(&window)
             .map_err(|e| format!("Failed to connect the cache: {}", e))?;
     }
+    #[cfg(target_os = "linux")]
+    let _ = app.run_on_main_thread(move || drop_relay::connect(&window));
+
     #[cfg(target_os = "windows")]
     downloads::ask_where_to_save(&window)
         .map_err(|e| format!("Failed to set up downloads: {}", e))?;

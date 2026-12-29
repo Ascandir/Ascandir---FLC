@@ -24,7 +24,8 @@
 				"width": 1040,
 				"create": false,
 				"label": "main",
-				"backgroundColor": "#15171a"
+				"backgroundColor": "#15171a",
+				"decorations": false
 			}
 		],
 		"security": {
