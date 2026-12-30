@@ -21,7 +21,8 @@ use ureq::tls::{RootCerts, TlsConfig};
 
 use crate::{cache, paths};
 
-const LATEST: &str = "https://api.github.com/repos/Ascandir/Ascandir---FLC/releases/latest";
+const LATEST: &str =
+    "https://api.github.com/repos/Ascandir/Ascandir---Foundry-Browser/releases/latest";
 #[cfg(target_os = "windows")]
 const FILE: &str = "Ascandir-FLC-Windows-Setup.exe";
 #[cfg(not(target_os = "windows"))]

@@ -5,7 +5,7 @@ use serde::Deserialize;
 use serde_json::json;
 use url::Url;
 
-use crate::store::{Cache, Entry, Kind, key_of, kind_of, now, origin_of};
+use crate::store::{Cache, Entry, Kind, World, key_of, kind_of, now, origin_of};
 
 /// Proves that a request to `/__flc/` comes from FLC's own script, not from the page.
 pub const TOKEN_HEADER: &str = "x-flc-token";
@@ -77,7 +77,8 @@ struct Plan {
 }
 
 #[derive(Deserialize)]
-struct World {
+struct Description {
+    id: Option<String>,
     title: Option<String>,
     cover: Option<String>,
 }
@@ -163,10 +164,14 @@ impl Cache {
                 self.remove(&origin, &keys(url, &verified.gone));
                 json!({})
             }),
-            "world" => parse(request).map(|world: World| {
-                let title = world.title.filter(|title| title.chars().count() <= 200);
+            "world" => parse(request).map(|world: Description| {
+                let short = |text: &String| text.chars().count() <= 200;
                 let cover = world.cover.and_then(|cover| same_origin(url, &cover));
-                self.describe(&origin, title, cover.map(|cover| key_of(&cover)));
+                let description = World {
+                    title: world.title.filter(short),
+                    cover: cover.map(|cover| key_of(&cover)),
+                };
+                self.describe(&origin, world.id.filter(short), description);
                 json!({})
             }),
             "put" => self.put(url, &origin, request),

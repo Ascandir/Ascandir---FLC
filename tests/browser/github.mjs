@@ -9,10 +9,10 @@ const [version, path, cert, key] = process.argv.slice(2);
 const content = readFileSync(path);
 const name = basename(path);
 const hash = createHash("sha256").update(content).digest("hex");
-const downloads = `/Ascandir/Ascandir---FLC/releases/download/v${version}/`;
+const downloads = `/Ascandir/Ascandir---Foundry-Browser/releases/download/v${version}/`;
 const release = {
 	tag_name: `v${version}`,
-	html_url: `https://github.com/Ascandir/Ascandir---FLC/releases/tag/v${version}`,
+	html_url: `https://github.com/Ascandir/Ascandir---Foundry-Browser/releases/tag/v${version}`,
 	body: "- **Probe:** Diese Version kommt vom nachgebauten GitHub.",
 	assets: [
 		{
@@ -29,7 +29,7 @@ https
 		const url = `${request.headers.host}${request.url}`;
 		console.log("github:", url);
 		const send = (type, body) => response.writeHead(200, { "content-type": type }).end(body);
-		if (url === "api.github.com/repos/Ascandir/Ascandir---FLC/releases/latest") {
+		if (url === "api.github.com/repos/Ascandir/Ascandir---Foundry-Browser/releases/latest") {
 			send("application/json", JSON.stringify(release));
 		} else if (url.startsWith(`github.com${downloads}`)) {
 			const file = basename(request.url);

@@ -8,7 +8,7 @@ Basiert auf dem [Foundry Lightweight Client (FLC)](https://github.com/phenomen/f
 
 ## Installation
 
-Alle Dateien liegen unter [Releases](https://github.com/Ascandir/Ascandir---FLC/releases/latest).
+Alle Dateien liegen unter [Releases](https://github.com/Ascandir/Ascandir---Foundry-Browser/releases/latest).
 
 **CachyOS / Arch:** `Ascandir-FLC-CachyOS-x86_64.pkg.tar.zst` herunterladen und im Download-Ordner ausführen:
 

@@ -1,10 +1,10 @@
 [package]
 name = "ascandir-flc"
-version = "0.2.0"
+version = "0.2.1"
 description = "Foundry Lightweight Client with a local file cache"
 authors = ["phenomen", "Ascandir"]
 license = "MIT"
-repository = "https://github.com/Ascandir/Ascandir---FLC"
+repository = "https://github.com/Ascandir/Ascandir---Foundry-Browser"
 edition = "2024"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html

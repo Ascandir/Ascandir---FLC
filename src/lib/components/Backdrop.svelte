@@ -4,6 +4,7 @@
 
 	import Rune from "#lib/components/Rune.svelte";
 	import { cache } from "#lib/scripts/cache.svelte.js";
+	import { worldOf } from "#lib/scripts/status.svelte.js";
 
 	interface Props {
 		/** The server whose world is shown. */
@@ -14,13 +15,14 @@
 
 	let { url, plain = false }: Props = $props();
 
-	const stored = $derived(url ? cache.forUrl(url) : undefined);
+	const origin = $derived(url ? cache.forUrl(url)?.origin : undefined);
+	const world = $derived(url ? worldOf(url) : undefined);
 	let cover = $state<string>();
 
 	$effect(() => {
-		const server = stored?.has_cover ? stored : undefined;
+		const known = origin && world?.hasCover;
 		let current = true;
-		void (server ? cache.cover(server) : Promise.resolve(undefined))
+		void (known ? cache.cover(origin, world.title ?? null, world.id) : Promise.resolve(undefined))
 			.catch(() => undefined)
 			.then((picture) => {
 				if (current) cover = picture;

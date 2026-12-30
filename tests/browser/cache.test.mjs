@@ -65,10 +65,11 @@ const visit = async (page, path) => {
 		requests: foundry.log.length
 	};
 };
-const stats = () => {
+const index = () => {
 	const [dir] = readdirs(directory);
-	return JSON.parse(readFileSync(join(directory, dir, "index.json"), "utf8")).entries;
+	return JSON.parse(readFileSync(join(directory, dir, "index.json"), "utf8"));
 };
+const stats = () => index().entries;
 try {
 	const plain = await open(false);
 	await visit(plain, "/game");
@@ -105,7 +106,9 @@ try {
 	// A module update is used right away.
 	foundry.set("/modules/m59/c.mjs", "text/javascript", "window.loaded++; window.version = 2;", 2);
 	await visit(page, "/join");
-	await until("code checked again", () => foundry.log.length >= code + 1);
+	await until("code checked again", () =>
+		foundry.log.some((r) => r.path.endsWith("m59/c.mjs") && r.status === 200)
+	);
 	await page.waitForTimeout(500);
 	await visit(page, "/game");
 	assert.equal(await page.evaluate(() => window.version), 2);
@@ -115,6 +118,23 @@ try {
 	await visit(page, "/join");
 	await visit(page, "/game");
 	assert.equal(await page.evaluate(() => window.version), 3);
+
+	// Another world on the same server: seeing its login page is enough.
+	const kueste = { title: "Die Küste der Asche", cover: "/worlds/w/cover.webp" };
+	await until("world described", () => index().worlds.kueste);
+	assert.deepEqual(index().worlds, { kueste });
+	foundry.set("/worlds/o/bild.svg", "image/svg+xml", "<svg/>");
+	Object.assign(foundry.world, {
+		id: "oneshots",
+		title: "OneShots",
+		background: "worlds/o/bild.svg"
+	});
+	await visit(page, "/join");
+	await until("other world described", () => index().worlds.oneshots);
+	const oneshots = { title: "OneShots", cover: "/worlds/o/bild.svg" };
+	assert.deepEqual(index().worlds, { kueste, oneshots });
+	assert.equal(index().title, "OneShots");
+	assert.ok(stats()["/worlds/o/bild.svg"], "its picture is stored");
 
 	console.log(`Reload without cache: ${before.ms} ms, ${before.requests} requests`);
 	console.log(`With cache:           ${after.ms} ms, ${after.requests} request`);

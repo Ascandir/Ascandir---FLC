@@ -210,7 +210,31 @@
 		return [...found];
 	}
 
+	// Tells FLC's window what the world looks like. It asks the server's status which world runs, so
+	// the name used there is what the world is filed under.
+	async function describe() {
+		const { title, background } = window.game?.world ?? window.game?.data?.world ?? {};
+		if (!title) return false;
+		const cover = background ? keyOf(background) : null;
+		if (cover) {
+			const plan = await command("plan", { used: [cover] });
+			await download(plan.used, 1, "default");
+		}
+		const base = location.pathname.replace(/[^/]+\/?$/, "");
+		const status = await fetch(`${base}api/status`, { cache: "no-store" })
+			.then((response) => response.json())
+			.catch(() => null);
+		const id = typeof status?.world === "string" ? status.world : null;
+		await command("world", { id, title, cover });
+		return true;
+	}
+
 	async function onLoginPage() {
+		if (/\/join\/?$/.test(location.pathname)) {
+			void (async () => {
+				for (let i = 0; i < 40 && !(await describe()); i++) await sleep(500);
+			})().catch((error) => console.warn(error));
+		}
 		const { check: items } = await command("code");
 		await check(items, 24);
 	}
@@ -219,10 +243,7 @@
 		while (!window.game?.ready) await sleep(500);
 		await sleep(3000);
 
-		const { title, background } = window.game.world ?? {};
-		const cover = background ? keyOf(background) : null;
-		if (cover) used.add(cover);
-
+		await describe();
 		const known = new Set();
 		let announced = false;
 		let world = config.world ? await worldFiles() : [];
@@ -246,7 +267,6 @@
 				// Kind to the server: the others are playing on it.
 				await download(plan.world, 3, "default");
 				world = [];
-				await command("world", { title, cover });
 			}
 			await sleep(20000);
 			if (uploaded) {

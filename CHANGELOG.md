@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.2.1
+
+- **Richtige Welt:** Titel und Bild gehören jetzt zu der Welt, die gerade auf dem Server läuft, nicht mehr zu der, die du zuletzt gespielt hast. Eine neue Welt lernt die App kennen, sobald du ihre Anmeldeseite öffnest.
+- Läuft auf dem Server gerade keine Welt, steht das dort.
+- Der Zustand der Server wird auch geprüft, sobald du ins Fenster zurückkommst.
+
 ## 0.2.0
 
 - **Updates in der App:** Gibt es eine neue Version, steht bei „Einstellungen“ ein Hinweis. „Jetzt aktualisieren“ lädt und installiert sie und startet die App neu. Unter CachyOS fragt dabei das System nach deinem Passwort.

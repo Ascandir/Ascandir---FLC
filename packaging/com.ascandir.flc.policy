@@ -3,7 +3,7 @@
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <policyconfig>
 	<vendor>Ascandir</vendor>
-	<vendor_url>https://github.com/Ascandir/Ascandir---FLC</vendor_url>
+	<vendor_url>https://github.com/Ascandir/Ascandir---Foundry-Browser</vendor_url>
 	<icon_name>ascandir-flc</icon_name>
 	<action id="com.ascandir.flc.update">
 		<description>Ascandir FLC aktualisieren</description>

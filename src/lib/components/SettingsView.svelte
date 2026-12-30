@@ -260,7 +260,7 @@
 		<button
 			type="button"
 			class="link"
-			onclick={() => openUrl("https://github.com/Ascandir/Ascandir---FLC")}>
+			onclick={() => openUrl("https://github.com/Ascandir/Ascandir---Foundry-Browser")}>
 			Projekt auf GitHub
 		</button>
 	</p>

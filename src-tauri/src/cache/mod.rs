@@ -111,10 +111,15 @@ pub fn cache_stats(cache: State<'_, FileCache>) -> Vec<OriginStats> {
     cache.cache.stats()
 }
 
-/// The cover picture of a server's world, as raw bytes.
+/// The cover picture of a server's world, or of the one seen last, as raw bytes.
 #[tauri::command(async)]
-pub fn cache_cover(cache: State<'_, FileCache>, origin: String) -> tauri::ipc::Response {
-    tauri::ipc::Response::new(cache.cache.cover(&origin).unwrap_or_default())
+pub fn cache_cover(
+    cache: State<'_, FileCache>,
+    origin: String,
+    world: Option<String>,
+) -> tauri::ipc::Response {
+    let cover = cache.cache.cover(&origin, world.as_deref());
+    tauri::ipc::Response::new(cover.unwrap_or_default())
 }
 
 #[tauri::command(async)]

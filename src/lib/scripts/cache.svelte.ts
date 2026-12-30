@@ -1,10 +1,15 @@
 import { invoke } from "@tauri-apps/api/core";
 
-export interface StoredServer {
-	origin: string;
-	/** Name of the world played last. */
+export interface StoredWorld {
 	title: string | null;
 	has_cover: boolean;
+}
+
+/** Title and cover are those of the world seen last. */
+export interface StoredServer extends StoredWorld {
+	origin: string;
+	/** All worlds seen so far, by the name the server's status uses for them. */
+	worlds: Record<string, StoredWorld>;
 	files: number;
 	bytes: number;
 }
@@ -38,15 +43,16 @@ class FileCache {
 		this.#servers = await invoke<StoredServer[]>("cache_stats");
 	}
 
-	/** The cover picture of the world played last, as an object URL. */
-	async cover(server: StoredServer) {
-		const known = this.#covers.get(server.origin);
-		if (known?.title === server.title) return known.url;
-		const bytes = await invoke<ArrayBuffer>("cache_cover", { origin: server.origin });
+	/** The cover picture of a world, or of the one seen last, as an object URL. */
+	async cover(origin: string, title: string | null, world?: string) {
+		const key = JSON.stringify([origin, world]);
+		const known = this.#covers.get(key);
+		if (known?.title === title) return known.url;
+		const bytes = await invoke<ArrayBuffer>("cache_cover", { origin, world });
 		if (!bytes.byteLength) return undefined;
 		if (known) URL.revokeObjectURL(known.url);
 		const url = URL.createObjectURL(new Blob([bytes]));
-		this.#covers.set(server.origin, { title: server.title, url });
+		this.#covers.set(key, { title, url });
 		return url;
 	}
 

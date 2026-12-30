@@ -113,7 +113,7 @@ try {
 	assert.deepEqual(report.range, { status: 206, bytes: "ok", tail: "ok" });
 	assert.equal(report.uploaded, "ok");
 	// The login made in the Foundry window also opens the way for the question who is there.
-	const answered = (r) => r.path === "/api/status" && r.status === 200;
+	const answered = (r) => r.app && r.status === 200;
 	await until("status behind a login", () => count(answered) > 0);
 	for (const [command, result] of Object.entries(report.attacks)) {
 		assert.match(result, /^refused/, `a web page must not reach ${command}`);
@@ -177,8 +177,18 @@ try {
 	await until("game loaded after update", () => reports().length === 1);
 	assert.equal(reports()[0].version, 2);
 
-	// Started without a server, the app shows the world played last.
-	await wait(6000);
+	// The server switches to another world. Its login page is enough for the app to show it.
+	const picture = readFileSync(new URL("covers/wald.webp", import.meta.url));
+	foundry.set("/worlds/o/bild.webp", "image/webp", picture);
+	Object.assign(foundry.world, { id: "o", title: "OneShots", background: "worlds/o/bild.webp" });
+	foundry.log.length = 0;
+	foundry.go("/join");
+	await until(
+		"picture of the other world",
+		() => count((r) => r.path === "/worlds/o/bild.webp") > 0
+	);
+	await wait(7000);
+	screenshot("2-andere-welt");
 	app.kill();
 	await wait(3000);
 	launch();

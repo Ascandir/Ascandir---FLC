@@ -18,7 +18,7 @@
 	import Tip from "#lib/components/ui/Tip.svelte";
 	import { cache, formatBytes } from "#lib/scripts/cache.svelte.js";
 	import type { Server } from "#lib/scripts/servers.svelte.js";
-	import { statuses, systemName } from "#lib/scripts/status.svelte.js";
+	import { statuses, systemName, worldOf } from "#lib/scripts/status.svelte.js";
 	import { openServer } from "#lib/scripts/webview.svelte.js";
 
 	interface Props {
@@ -30,10 +30,12 @@
 
 	const status = $derived(statuses.of(server.url));
 	const stored = $derived(cache.forUrl(server.url));
-	const title = $derived(stored?.title || server.label);
+	const world = $derived(worldOf(server.url));
+	const title = $derived(world?.title || server.label);
 
 	const players = $derived.by(() => {
 		const count = status.details?.users;
+		if (!world) return "Online, gerade läuft keine Welt";
 		if (count === undefined) return "Online";
 		if (count === 0) return "Online, noch niemand da";
 		return count === 1 ? "Online, 1 Spieler ist da" : `Online, ${count} Spieler sind da`;
@@ -158,10 +160,16 @@
 		{/if}
 
 		<dl class="facts">
-			{#if stored?.title && stored.title !== server.label}
+			{#if title !== server.label}
 				<div>
 					<dt>Server</dt>
 					<dd>{server.label}</dd>
+				</div>
+			{/if}
+			{#if world?.id && !world.title}
+				<div>
+					<dt>Welt</dt>
+					<dd>{world.id}</dd>
 				</div>
 			{/if}
 			{#if status.details?.system}

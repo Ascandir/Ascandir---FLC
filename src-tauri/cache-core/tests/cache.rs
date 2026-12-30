@@ -304,6 +304,25 @@ fn remembers_the_world_and_its_cover() {
         r#"{"title":"Die Küste","cover":"/worlds/w/cover.webp"}"#,
     );
     // Stored as text/plain by `put`, so it is not a picture.
-    assert_eq!(cache.stats()[0].title.as_deref(), Some("Die Küste"));
-    assert!(!cache.stats()[0].has_cover);
+    assert_eq!(cache.stats()[0].last.title.as_deref(), Some("Die Küste"));
+    assert!(!cache.stats()[0].last.has_cover);
+    assert!(cache.stats()[0].worlds.is_empty());
+}
+
+#[test]
+fn keeps_the_worlds_of_a_server_apart() {
+    let dir = Dir::new("worlds");
+    let cache = Cache::open(&dir.0, "secret", 1 << 30);
+    put(&cache, "/a.js", b"code");
+    command(&cache, "world", r#"{"id":"a","title":"Die Küste"}"#);
+    command(&cache, "world", r#"{"id":"b","title":"Der Wald"}"#);
+    command(&cache, "world", r#"{"id":"b","title":"Der Wald 2"}"#);
+    cache.flush();
+
+    let cache = Cache::open(&dir.0, "secret", 1 << 30);
+    let stats = cache.stats().remove(0);
+    assert_eq!(stats.last.title.as_deref(), Some("Der Wald 2"));
+    assert_eq!(stats.worlds.len(), 2);
+    assert_eq!(stats.worlds["a"].title.as_deref(), Some("Die Küste"));
+    assert_eq!(stats.worlds["b"].title.as_deref(), Some("Der Wald 2"));
 }

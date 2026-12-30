@@ -21,7 +21,7 @@ const server = http.createServer((request, response) => {
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 
-function mock({ empty, selected, covers }) {
+function mock({ empty, selected, covers, world }) {
 	const data = empty
 		? {}
 		: {
@@ -66,6 +66,10 @@ function mock({ empty, selected, covers }) {
 					origin: "https://foundry.example.de",
 					title: "Die Küste der Asche",
 					has_cover: true,
+					worlds: {
+						kueste: { title: "Die Küste der Asche", has_cover: true },
+						wald: { title: "Kronen aus Moos", has_cover: true }
+					},
 					files: 4312,
 					bytes: 6.7e9
 				},
@@ -73,6 +77,7 @@ function mock({ empty, selected, covers }) {
 					origin: "https://pf1.example.de",
 					title: "Kronen aus Moos",
 					has_cover: true,
+					worlds: {},
 					files: 1207,
 					bytes: 8.1e8
 				},
@@ -80,6 +85,7 @@ function mock({ empty, selected, covers }) {
 					origin: "https://d.example.de",
 					title: "Das außergewöhnlich lange Abenteuer von Donaudampf und Schifffahrt",
 					has_cover: true,
+					worlds: {},
 					files: 1,
 					bytes: 900
 				}
@@ -113,8 +119,10 @@ function mock({ empty, selected, covers }) {
 						active: true,
 						version: pf ? "13.351" : "14.365",
 						system: pf ? "pf1" : "dnd5e",
-						users: pf ? 0 : 4
+						users: pf ? 0 : 4,
+						world: pf ? undefined : world
 					};
+					if (!pf && !world) return { state: "online", details: { active: false } };
 					return { state: "online", details };
 				}
 				case "update_check":
@@ -134,8 +142,10 @@ function mock({ empty, selected, covers }) {
 				case "cache_stats":
 					return stats;
 				case "cache_cover":
-					return Uint8Array.from(atob(covers[pictures[args.origin]]), (c) => c.charCodeAt(0))
-						.buffer;
+					return Uint8Array.from(
+						atob(covers[args.world === "wald" ? "wald.webp" : pictures[args.origin]]),
+						(c) => c.charCodeAt(0)
+					).buffer;
 				default:
 					return null;
 			}
@@ -152,12 +162,12 @@ const covers = Object.fromEntries(
 );
 const shot = async (
 	name,
-	{ empty = false, selected = "a", act, size = [1040, 680], latest } = {}
+	{ empty = false, selected = "a", world = "kueste", act, size = [1040, 680], latest } = {}
 ) => {
 	const page = await browser.newPage({ viewport: { width: size[0], height: size[1] } });
 	page.on("pageerror", (error) => console.error(name, error.message));
 	page.on("console", (m) => m.type() === "error" && console.error(name, m.text()));
-	await page.addInitScript(mock, { empty, selected, covers });
+	await page.addInitScript(mock, { empty, selected, covers, world });
 	if (latest) await page.addInitScript((release) => (window.latest = release), latest);
 	await page.goto(`http://127.0.0.1:${server.address().port}/`);
 	await page.waitForTimeout(700);
@@ -199,5 +209,8 @@ const install = (step) => async (page) => {
 await shot("12-update-laedt", { latest, act: install({ step: "loading", bytes: 61e6 }) });
 await shot("13-update-installiert", { latest, act: install({ step: "installing" }) });
 await shot("14-update-fehler", { latest: { ...latest, fails: true }, act: install() });
+await shot("15-andere-welt", { world: "wald" });
+await shot("16-unbekannte-welt", { world: "oneshotsgalore" });
+await shot("17-keine-welt", { world: "" });
 await browser.close();
 server.close();

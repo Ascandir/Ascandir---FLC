@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -57,11 +57,14 @@ pub struct Entry {
 #[derive(Default, Serialize, Deserialize)]
 struct Index {
     origin: String,
-    /// Name and cover picture of the world played last.
+    /// Name and cover picture of the world seen last.
     #[serde(default)]
     title: Option<String>,
     #[serde(default)]
     cover: Option<String>,
+    /// All worlds seen so far, by the name the server's status uses for them.
+    #[serde(default)]
+    worlds: BTreeMap<String, World>,
     /// The last upload from this computer. It may have replaced any file, so stored media has to be
     /// compared with the server again before its use.
     #[serde(default)]
@@ -69,10 +72,16 @@ struct Index {
     entries: HashMap<String, Entry>,
 }
 
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct World {
+    pub title: Option<String>,
+    pub cover: Option<String>,
+}
+
 impl Index {
-    /// Only pictures of a sane size and in formats without scripts.
-    fn cover_entry(&self) -> Option<&Entry> {
-        let entry = self.entries.get(self.cover.as_ref()?)?;
+    /// The picture stored as `cover`, if it has a sane size and a format without scripts.
+    fn cover_entry(&self, cover: Option<&String>) -> Option<&Entry> {
+        let entry = self.entries.get(cover?)?;
         let picture = [
             "image/webp",
             "image/png",
@@ -83,6 +92,13 @@ impl Index {
         .iter()
         .any(|kind| entry.content_type.starts_with(kind));
         (picture && entry.size < 40 * 1024 * 1024).then_some(entry)
+    }
+
+    fn world_stats(&self, title: &Option<String>, cover: &Option<String>) -> WorldStats {
+        WorldStats {
+            title: title.clone(),
+            has_cover: self.cover_entry(cover.as_ref()).is_some(),
+        }
     }
 }
 
@@ -95,11 +111,19 @@ struct Origin {
 }
 
 #[derive(Clone, Debug, Serialize)]
-pub struct OriginStats {
-    pub origin: String,
+pub struct WorldStats {
     pub title: Option<String>,
     /// Whether [`Cache::cover`] has a picture.
     pub has_cover: bool,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct OriginStats {
+    pub origin: String,
+    /// The world seen last.
+    #[serde(flatten)]
+    pub last: WorldStats,
+    pub worlds: BTreeMap<String, WorldStats>,
     pub files: usize,
     pub bytes: u64,
 }
@@ -231,20 +255,33 @@ impl Cache {
         }
     }
 
-    pub(crate) fn describe(&self, origin: &str, title: Option<String>, cover: Option<String>) {
+    /// Remembers what a world looks like. `id` is missing if the server doesn't say which one runs.
+    pub(crate) fn describe(&self, origin: &str, id: Option<String>, world: World) {
+        const MOST: usize = 200;
         if let Some(origin) = self.lock().origins.get_mut(origin) {
-            origin.index.title = title;
-            origin.index.cover = cover;
+            let worlds = &mut origin.index.worlds;
+            if let Some(id) = id
+                && (worlds.len() < MOST || worlds.contains_key(&id))
+            {
+                worlds.insert(id, world.clone());
+            }
+            origin.index.title = world.title;
+            origin.index.cover = world.cover;
             origin.dirty = true;
         }
     }
 
-    /// The cover picture of the world played last on `origin`.
-    pub fn cover(&self, origin: &str) -> Option<Vec<u8>> {
+    /// The cover picture of a world on `origin`, or of the one seen last.
+    pub fn cover(&self, origin: &str, world: Option<&str>) -> Option<Vec<u8>> {
         let path = {
             let state = self.lock();
             let origin = state.origins.get(origin)?;
-            let entry = origin.index.cover_entry()?;
+            let index = &origin.index;
+            let cover = match world {
+                Some(world) => index.worlds.get(world)?.cover.as_ref(),
+                None => index.cover.as_ref(),
+            };
+            let entry = index.cover_entry(cover)?;
             origin.dir.join("files").join(&entry.file)
         };
         fs::read(path).ok()
@@ -469,8 +506,18 @@ impl Cache {
             .filter(|origin| !origin.index.entries.is_empty())
             .map(|origin| OriginStats {
                 origin: origin.index.origin.clone(),
-                title: origin.index.title.clone(),
-                has_cover: origin.index.cover_entry().is_some(),
+                last: origin
+                    .index
+                    .world_stats(&origin.index.title, &origin.index.cover),
+                worlds: origin
+                    .index
+                    .worlds
+                    .iter()
+                    .map(|(id, world)| {
+                        let stats = origin.index.world_stats(&world.title, &world.cover);
+                        (id.clone(), stats)
+                    })
+                    .collect(),
                 files: origin.index.entries.len(),
                 bytes: origin.index.entries.values().map(|entry| entry.size).sum(),
             })

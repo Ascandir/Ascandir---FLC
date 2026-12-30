@@ -24,6 +24,7 @@ export async function startFoundry({
 		set(`${at}/style.css`, "text/css", `.m${m} { color: red }`);
 		set(`${at}/lang/de.json`, "application/json", `{"m":${m}}`);
 	}
+	const world = { id: "kueste", title: "Die Küste der Asche", background: "worlds/w/cover.webp" };
 	const map = randomBytes(9 * 1024 * 1024);
 	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>`;
 	set("/worlds/w/maps/karte%201.svg", "image/svg+xml", svg);
@@ -48,12 +49,15 @@ export async function startFoundry({
 			await image.decode();
 			window.readyAfter = performance.now();
 			window.ui = { notifications: { info: (text) => (window.notice = text) } };
-			window.game = { ready: true, world: { title: "Die Küste der Asche", background: "worlds/w/cover.webp" }, collections: new Map([
+			window.game = { ready: true, world: "WORLD", collections: new Map([
 				["scenes", [{ _source: { name: "Test", background: { src: "worlds/w/maps/unvisited.webm" }, token: "worlds/w/tokens/me.svg" } }]],
 				["journal", [{ _source: { pages: [{ text: { content: '<p>x</p><img src="worlds/w/art/journal.svg">' } }] } }]],
 				["playlists", [{ _source: { sounds: [{ path: "worlds/w/audio/theme.ogg" }, { path: "worlds/w/missing.ogg" }] } }]]
 			]).values() };
 		</script>`;
+
+	const join = () =>
+		`<!DOCTYPE html><meta charset="utf-8"><p>Join</p><script>window.game = { world: ${JSON.stringify(world)} }</script>`;
 
 	// For the test of the finished app, which can't be scripted from outside: pages ask where to go
 	// next and report what they saw.
@@ -139,13 +143,22 @@ export async function startFoundry({
 			// Behind Cloudflare Access: without the login cookie there is only the way to the login.
 			if (path === "/api/status") {
 				const status = request.headers.cookie?.includes("CF_Authorization=valid") ? 200 : 302;
-				log.push({ path, status });
+				// The app's own question, not the one from the page.
+				log.push({ path, status, app: request.headers.accept === "application/json" });
 				if (status === 302) {
 					response.writeHead(302, { location: "https://team.cloudflareaccess.com/login" });
 					return response.end();
 				}
 				response.writeHead(200, { "content-type": "application/json" });
-				return response.end('{"active":true,"version":"14.365","system":"dnd5e","users":4}');
+				return response.end(
+					JSON.stringify({
+						active: true,
+						version: "14.365",
+						world: world.id,
+						system: "dnd5e",
+						users: 4
+					})
+				);
 			}
 			if (path === "/upload" && request.method === "POST") {
 				const parts = [];
@@ -168,7 +181,12 @@ export async function startFoundry({
 				request.on("end", () => (log.push({ path, report: JSON.parse(body) }), response.end("{}")));
 				return;
 			}
-			const page = path === "/join" ? "<!DOCTYPE html><p>Join</p>" : path === "/game" ? game : null;
+			const page =
+				path === "/join"
+					? join()
+					: path === "/game"
+						? game.replace('"WORLD"', JSON.stringify(world))
+						: null;
 			if (page) {
 				log.push({ path, status: 200 });
 				return response
@@ -197,6 +215,7 @@ export async function startFoundry({
 		files,
 		set,
 		map,
+		world,
 		go: (path) => (next = path),
 		close: () => server.close()
 	};
