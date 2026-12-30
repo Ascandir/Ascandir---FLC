@@ -3,13 +3,20 @@
 	import { CopyIcon, MinusIcon, SquareIcon, XIcon } from "@lucide/svelte";
 	import { getCurrentWindow } from "@tauri-apps/api/window";
 
-	import { EDGES, moveWindow, resizeWindow } from "#lib/scripts/frame.js";
+	import { EDGES, linux, moveWindow, resizeWindow, roundWindow } from "#lib/scripts/frame.js";
+
+	const RADIUS = 14;
 
 	const frame = getCurrentWindow();
 	let maximized = $state(false);
 
 	onMount(() => {
+		let ratio = 0;
 		const refresh = async () => {
+			if (ratio !== devicePixelRatio) {
+				ratio = devicePixelRatio;
+				roundWindow(RADIUS);
+			}
 			maximized = await frame.isMaximized();
 		};
 		void refresh();
@@ -26,6 +33,13 @@
 </div>
 
 {#if !maximized}
+	{#if linux}
+		<div
+			class="outline"
+			style:border-radius="{RADIUS}px"
+			aria-hidden="true">
+		</div>
+	{/if}
 	{#each EDGES as edge (edge)}
 		<div
 			class="edge"
@@ -127,31 +141,40 @@
 		}
 	}
 
+	/* Sets the window off from a dark desktop. Windows 11 draws a line like this itself. */
+	.outline {
+		position: fixed;
+		inset: 0;
+		z-index: 62;
+		border: 1px solid rgb(255 255 255 / 0.14);
+		pointer-events: none;
+	}
+
 	.edge {
 		position: fixed;
 		z-index: 61;
 
 		&:is([data-edge="North"], [data-edge="South"]) {
-			inset-inline: 0.75rem;
+			inset-inline: 1rem;
 			height: 5px;
 			cursor: ns-resize;
 		}
 
 		&:is([data-edge="East"], [data-edge="West"]) {
-			inset-block: 0.75rem;
+			inset-block: 1rem;
 			width: 5px;
 			cursor: ew-resize;
 		}
 
 		&:is([data-edge="NorthEast"], [data-edge="SouthWest"]) {
-			width: 0.75rem;
-			height: 0.75rem;
+			width: 1rem;
+			height: 1rem;
 			cursor: nesw-resize;
 		}
 
 		&:is([data-edge="NorthWest"], [data-edge="SouthEast"]) {
-			width: 0.75rem;
-			height: 0.75rem;
+			width: 1rem;
+			height: 1rem;
 			cursor: nwse-resize;
 		}
 

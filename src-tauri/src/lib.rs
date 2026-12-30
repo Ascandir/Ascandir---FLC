@@ -172,6 +172,40 @@ fn move_or_resize(window: tauri::WebviewWindow, direction: u8) -> Result<(), Str
         .map_err(|e| e.to_string())
 }
 
+/// Rounds the corners of the window, `radius` in pixels of the screen. Maximized it stays square.
+#[tauri::command]
+fn round_corners(window: tauri::WebviewWindow, radius: u16) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    {
+        let rounded = window.clone();
+        window
+            .run_on_main_thread(move || x11_bridge::round(&rounded, radius.min(200).into()))
+            .map_err(|e| e.to_string())?;
+    }
+    // Windows 11 has a radius of its own. Older versions refuse, and stay square.
+    #[cfg(target_os = "windows")]
+    {
+        use windows::Win32::Graphics::Dwm::{
+            DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute,
+        };
+        let _ = radius;
+        let round = DWMWCP_ROUND;
+        let handle = window.hwnd().map_err(|e| e.to_string())?;
+        // SAFETY: the window is alive, and the size belongs to the value.
+        let _ = unsafe {
+            DwmSetWindowAttribute(
+                handle,
+                DWMWA_WINDOW_CORNER_PREFERENCE,
+                (&raw const round).cast(),
+                size_of_val(&round) as u32,
+            )
+        };
+    }
+    #[cfg(target_os = "macos")]
+    let _ = (window, radius);
+    Ok(())
+}
+
 /// The server to open right away: `--join <name or URL>`, for shortcuts to a campaign.
 #[tauri::command]
 fn startup_server() -> Option<String> {
@@ -284,6 +318,7 @@ pub fn run() {
             update::update_install,
             #[cfg(target_os = "linux")]
             move_or_resize,
+            round_corners,
             cache::cache_stats,
             cache::cache_cover,
             cache::cache_open_folder,

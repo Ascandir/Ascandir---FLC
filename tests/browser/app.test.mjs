@@ -56,6 +56,13 @@ function checkIdentity(name) {
 	assert.ok(existsSync(`/usr/share/icons/hicolor/128x128/apps/${icon}.png`), `icon ${icon}`);
 }
 
+/** Whether the desktop shows through at the corners of a window. */
+function rounded(name) {
+	const shape = String(execFileSync("xwininfo", ["-id", windowId(name), "-shape"]));
+	console.log(shape.split("\n").filter((line) => /shape|extents/i.test(line)));
+	return !/No window shape/i.test(shape);
+}
+
 /** Whether Chromium's window is inside the window, in full size. */
 function hasBrowser(name) {
 	const id = windowId(name);
@@ -228,7 +235,7 @@ try {
 		console.log("moved:", start, moved);
 		assert.ok(moved.x > start.x && moved.y > start.y, "can be moved");
 		await drag(
-			[moved.x + moved.width - 2, moved.y + moved.height - 2],
+			[moved.x + moved.width - 7, moved.y + moved.height - 7],
 			[moved.x + moved.width + 80, moved.y + moved.height + 60]
 		);
 		await wait(1000);
@@ -244,8 +251,11 @@ try {
 		console.log("maximized:", geometry(name));
 		const [screenWidth] = String(execFileSync("xdotool", ["getdisplaygeometry"])).split(" ");
 		assert.equal(geometry(name).width, Number(screenWidth), "can be maximized");
+		assert.equal(rounded(name), false, "maximized fills the corners");
 		await click(73);
 		assert.equal(geometry(name).width, resized.width, "can be restored");
+		assert.equal(rounded(name), true, "corners are round");
+		screenshot("3-ecken");
 		await click(33);
 		await until("closed", () => exited, 10).catch((error) => {
 			if (!exited) throw error;

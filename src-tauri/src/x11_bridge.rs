@@ -12,6 +12,8 @@
 //! - *Moving and resizing* a window without a frame: GTK would need to have seen the mouse button
 //!   go down, which Chromium did instead.
 //!
+//! - *Round corners* of a window without a frame, which the desktop would have rounded.
+//!
 //! It also tells the desktop which program the windows belong to, for the icon in the task bar and
 //! for pinning it there.
 //!
@@ -28,6 +30,7 @@ use gdk4_x11::gdk::prelude::*;
 use gdk4_x11::{X11Display, gdk, glib};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use tauri::WebviewWindow;
+use x11_dl::xfixes::Xlib as Xfixes;
 use x11_dl::xlib::{self, Xlib};
 
 struct Bridge {
@@ -36,6 +39,16 @@ struct Bridge {
     atoms: Atoms,
     /// By outer window: the drag that is over it.
     windows: HashMap<c_ulong, Drag>,
+    /// Missing on systems without the library, where corners stay square.
+    xfixes: Option<Xfixes>,
+    corners: HashMap<c_ulong, Corners>,
+}
+
+/// How round the corners of a window are, in pixels, and the size they were last cut for.
+#[derive(Clone, Copy)]
+struct Corners {
+    radius: c_int,
+    done: Option<(c_int, c_int, c_int)>,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -50,6 +63,9 @@ struct Atoms {
     take_focus: xlib::Atom,
     move_resize: xlib::Atom,
     desktop_file: xlib::Atom,
+    state: xlib::Atom,
+    /// States in which a window fills the screen.
+    filling: [xlib::Atom; 3],
     utf8: xlib::Atom,
     aware: xlib::Atom,
     enter: xlib::Atom,
@@ -131,6 +147,19 @@ impl Bridge {
             let atom = |name: &CStr| (xlib.XInternAtom)(x, name.as_ptr(), xlib::False);
             display.connect_xevent(|_, event| {
                 let event = &*event.cast::<xlib::XEvent>();
+                // The new size, or being maximized.
+                if matches!(
+                    event.get_type(),
+                    xlib::ConfigureNotify | xlib::PropertyNotify
+                ) {
+                    BRIDGE.with(|bridge| {
+                        if let Ok(mut bridge) = bridge.try_borrow_mut()
+                            && let Some(bridge) = bridge.as_mut()
+                        {
+                            bridge.round_corners(Some(event.any.window));
+                        }
+                    });
+                }
                 let handled = event.get_type() == xlib::ClientMessage
                     && BRIDGE.with(|bridge| {
                         bridge.try_borrow_mut().is_ok_and(|mut bridge| {
@@ -146,6 +175,12 @@ impl Bridge {
                 take_focus: atom(c"WM_TAKE_FOCUS"),
                 move_resize: atom(c"_NET_WM_MOVERESIZE"),
                 desktop_file: atom(c"_KDE_NET_WM_DESKTOP_FILE"),
+                state: atom(c"_NET_WM_STATE"),
+                filling: [
+                    atom(c"_NET_WM_STATE_MAXIMIZED_VERT"),
+                    atom(c"_NET_WM_STATE_MAXIMIZED_HORZ"),
+                    atom(c"_NET_WM_STATE_FULLSCREEN"),
+                ],
                 utf8: atom(c"UTF8_STRING"),
                 aware: atom(c"XdndAware"),
                 enter: atom(c"XdndEnter"),
@@ -165,6 +200,7 @@ impl Bridge {
                     && let Some(bridge) = bridge.as_mut()
                 {
                     bridge.correct_focus();
+                    bridge.round_corners(None);
                 }
             });
             glib::ControlFlow::Continue
@@ -174,6 +210,8 @@ impl Bridge {
             display,
             atoms,
             windows: HashMap::new(),
+            xfixes: Xfixes::open().ok(),
+            corners: HashMap::new(),
         })
     }
 
@@ -305,6 +343,96 @@ impl Bridge {
     }
 }
 
+/// Cuts off the corners of a window along a circle of this many pixels, from now on and in every
+/// size. Has to run on the main thread.
+pub fn round(window: &WebviewWindow, radius: c_int) {
+    let Some(outer) = xid(window) else {
+        return;
+    };
+    BRIDGE.with(|bridge| {
+        if let Ok(mut bridge) = bridge.try_borrow_mut()
+            && let Some(bridge) = bridge.as_mut()
+        {
+            let corners = Corners { radius, done: None };
+            bridge.corners.insert(outer, corners);
+            bridge.round_corners(Some(outer));
+        }
+    });
+}
+
+impl Bridge {
+    /// Brings the outline of windows up to date, of all of them or just one. Does nothing as long
+    /// as size and state are the same.
+    fn round_corners(&mut self, only: Option<c_ulong>) {
+        let Some(xfixes) = &self.xfixes else {
+            return;
+        };
+        for (&window, corners) in &mut self.corners {
+            if only.is_some_and(|only| only != window) {
+                continue;
+            }
+            self.display.error_trap_push();
+            // SAFETY: the display is alive, and errors about windows that are gone are trapped.
+            unsafe {
+                let x = self.display.xdisplay().cast::<xlib::Display>();
+                if let Some((width, height)) = size_of(&self.xlib, x, window) {
+                    let fills = read_property(&self.xlib, x, window, self.atoms.state).is_some_and(
+                        |state| {
+                            let filling = &self.atoms.filling;
+                            state.values.iter().any(|value| filling.contains(value))
+                        },
+                    );
+                    let radius = if fills { 0 } else { corners.radius };
+                    let wanted = Some((width, height, radius));
+                    if corners.done != wanted {
+                        let mut rows = outline(width, height, radius);
+                        // Without a region the window is a plain rectangle again.
+                        let region = if rows.is_empty() {
+                            0
+                        } else {
+                            let count = rows.len() as c_int;
+                            (xfixes.XFixesCreateRegion)(x, rows.as_mut_ptr(), count)
+                        };
+                        const BOUNDING: c_int = 0;
+                        (xfixes.XFixesSetWindowShapeRegion)(x, window, BOUNDING, 0, 0, region);
+                        if region != 0 {
+                            (xfixes.XFixesDestroyRegion)(x, region);
+                        }
+                        (self.xlib.XFlush)(x);
+                        corners.done = wanted;
+                    }
+                }
+            }
+            self.display.error_trap_pop_ignored();
+        }
+    }
+}
+
+/// A rectangle with round corners, as one piece per row of pixels plus the middle. Empty if there
+/// is nothing to cut off.
+fn outline(width: c_int, height: c_int, radius: c_int) -> Vec<xlib::XRectangle> {
+    let radius = radius.min(width / 2).min(height / 2);
+    if radius <= 0 {
+        return Vec::new();
+    }
+    let row = |y: c_int, inset: c_int, height: c_int| xlib::XRectangle {
+        x: inset as i16,
+        y: y as i16,
+        width: (width - 2 * inset) as u16,
+        height: height as u16,
+    };
+    let mut rows = vec![row(radius, 0, height - 2 * radius)];
+    for y in 0..radius {
+        // Measured at the middle of the row.
+        let above = f64::from(radius - y) - 0.5;
+        let r = f64::from(radius);
+        let inset = (r - (r * r - above * above).sqrt()).round() as c_int;
+        rows.push(row(y, inset, 1));
+        rows.push(row(height - 1 - y, inset, 1));
+    }
+    rows
+}
+
 /// What the mouse does with a window, numbered like in `_NET_WM_MOVERESIZE`.
 const MOVE: c_long = 8;
 
@@ -422,25 +550,13 @@ impl Bridge {
                 &mut own_y,
                 &mut mask,
             );
-            let (mut width, mut height, mut border, mut depth) = (0, 0, 0, 0);
-            let (mut ignored_x, mut ignored_y) = (0, 0);
-            let known = (self.xlib.XGetGeometry)(
-                x,
-                window,
-                &mut root,
-                &mut ignored_x,
-                &mut ignored_y,
-                &mut width,
-                &mut height,
-                &mut border,
-                &mut depth,
-            );
-            (found != 0 && known != 0).then_some((
+            let (width, height) = size_of(&self.xlib, x, window)?;
+            (found != 0).then_some((
                 Place {
                     x: root_x - own_x,
                     y: root_y - own_y,
-                    width: width as c_int,
-                    height: height as c_int,
+                    width,
+                    height,
                 },
                 Pointer {
                     x: root_x,
@@ -500,6 +616,25 @@ impl Bridge {
             (self.xlib.XFlush)(x);
         }
     }
+}
+
+unsafe fn size_of(xlib: &Xlib, x: *mut xlib::Display, window: c_ulong) -> Option<(c_int, c_int)> {
+    let (mut root, mut left, mut top) = (0, 0, 0);
+    let (mut width, mut height, mut border, mut depth) = (0, 0, 0, 0);
+    let known = unsafe {
+        (xlib.XGetGeometry)(
+            x,
+            window,
+            &mut root,
+            &mut left,
+            &mut top,
+            &mut width,
+            &mut height,
+            &mut border,
+            &mut depth,
+        )
+    };
+    (known != 0).then_some((width as c_int, height as c_int))
 }
 
 /// The window around `window`, or 0.
@@ -607,5 +742,26 @@ unsafe fn copy_property(
                 (xlib.XDeleteProperty)(x, to, name);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn outline_covers_all_but_the_corners() {
+        let rows = outline(100, 60, 14);
+        assert_eq!(
+            rows.iter().map(|r| i32::from(r.height as i16)).sum::<i32>(),
+            60
+        );
+        let area: i32 = rows
+            .iter()
+            .map(|r| i32::from(r.width) * i32::from(r.height))
+            .sum();
+        // Four corners of r² minus a circle.
+        assert!((100 * 60 - area - 168).abs() < 8, "{area}");
+        assert!(outline(100, 60, 0).is_empty());
     }
 }

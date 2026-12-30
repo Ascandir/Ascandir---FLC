@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.2.2
+
+- Das Fenster hat runde Ecken. Maximiert füllt es weiterhin den ganzen Bildschirm.
+
 ## 0.2.1
 
 - **Richtige Welt:** Titel und Bild gehören jetzt zu der Welt, die gerade auf dem Server läuft, nicht mehr zu der, die du zuletzt gespielt hast. Eine neue Welt lernt die App kennen, sobald du ihre Anmeldeseite öffnest.

@@ -17,7 +17,12 @@ export const EDGES: Edge[] = [
 const MOVE = 8;
 
 // Tauri's own way does not work with Chromium on Linux, see x11_bridge.rs.
-const linux = navigator.userAgent.includes("Linux");
+export const linux = navigator.userAgent.includes("Linux");
+
+/** Rounds the window like the page draws its outline. The size on the screen may change later. */
+export function roundWindow(radius: number) {
+	void invoke("round_corners", { radius: Math.round(radius * devicePixelRatio) });
+}
 
 export function moveWindow(event: PointerEvent) {
 	if (event.button !== 0) return;
