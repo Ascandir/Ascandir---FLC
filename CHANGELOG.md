@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.2.3
+
+- **Keine falsche Meldung mehr:** „Auf dem Server wurden Bilder oder Sounds geändert“ erscheint nur noch, wenn sich wirklich ein Bild oder Sound geändert hat.
+- **Viel weniger Datenverkehr:** Beim Vergleichen mit dem Server wurden unveränderte Dateien jedes Mal komplett neu geladen. Jetzt reicht dafür eine kurze Rückfrage. Das entlastet Leitung und Server.
+
 ## 0.2.2
 
 - Das Fenster hat runde Ecken. Maximiert füllt es weiterhin den ganzen Bildschirm.

@@ -197,7 +197,12 @@ export async function startFoundry({
 					.end(remoteControlled ? page + remote + (path === "/game" ? report : "") : page);
 			}
 			const file = files.get(path);
-			const status = !file ? 404 : request.headers["if-none-match"] === file.etag ? 304 : 200;
+			// Like Express in Foundry: "no-cache" gets the whole file, whatever version is known.
+			const unchanged =
+				file &&
+				request.headers["if-none-match"] === file.etag &&
+				!/no-cache/.test(request.headers["cache-control"] ?? "");
+			const status = !file ? 404 : unchanged ? 304 : 200;
 			log.push({ path, status });
 			if (!file) return response.writeHead(404).end();
 			response.writeHead(status, {

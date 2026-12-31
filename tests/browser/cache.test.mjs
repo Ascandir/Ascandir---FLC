@@ -136,6 +136,34 @@ try {
 	assert.equal(index().title, "OneShots");
 	assert.ok(stats()["/worlds/o/bild.svg"], "its picture is stored");
 
+	// Pictures are compared in the background. Only one that really looks different is announced.
+	const picture = "/worlds/w/test.webp";
+	const look = async (body, version) => {
+		foundry.set(picture, "image/webp", body, version);
+		// An upload has all pictures compared again.
+		await page.evaluate(() => fetch("/upload", { method: "POST" }));
+		await visit(page, "/game");
+		const etag = await page.evaluate(async (picture) => {
+			const response = await fetch(picture);
+			return response.headers.get("etag");
+		}, picture);
+		await until("picture compared", () => {
+			const entry = stats()[picture];
+			return entry?.etag === etag && entry.verified_at >= index().uploaded_at;
+		});
+		await page.waitForTimeout(1000);
+		return {
+			notice: await page.evaluate(() => window.notice),
+			whole: foundry.log.filter((r) => r.path === picture && r.status === 200).length
+		};
+	};
+	assert.equal((await look("one", 1)).notice, undefined, "new pictures are no news");
+	// Once for the page, but not a second time for the comparison.
+	assert.deepEqual(await look("one", 1), { notice: undefined, whole: 1 });
+	assert.equal((await look("one", 2)).notice, undefined, "same picture with another date");
+	assert.match((await look("two", 3)).notice, /geändert/);
+	assert.equal((await look("two", 3)).notice, undefined, "quiet after reloading");
+
 	console.log(`Reload without cache: ${before.ms} ms, ${before.requests} requests`);
 	console.log(`With cache:           ${after.ms} ms, ${after.requests} request`);
 	console.log("ok");

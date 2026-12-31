@@ -310,6 +310,30 @@ fn remembers_the_world_and_its_cover() {
 }
 
 #[test]
+fn notices_whether_the_content_is_new() {
+    let dir = Dir::new("same");
+    let cache = Cache::open(&dir.0, "secret", 1 << 30);
+    let put = |bytes: &[u8]| {
+        let meta = encode(&format!(
+            r#"{{"id":"x","first":true,"done":{{"url":"/a.webp","size":{},"type":"image/webp"}}}}"#,
+            bytes.len()
+        ));
+        let headers = [("x-flc-token", "secret"), ("x-flc-meta", &*meta)];
+        let url = format!("{HOST}/__flc/put");
+        let response = send(&cache, "POST", &url, &headers, bytes).unwrap();
+        let answer: serde_json::Value = serde_json::from_slice(&read(response)).unwrap();
+        answer["changed"].as_bool().unwrap()
+    };
+    let mut big = vec![7; 200_000];
+    assert!(put(&big));
+    assert!(!put(&big));
+    big[199_999] = 8;
+    assert!(put(&big));
+    assert!(put(b"short"));
+    assert_eq!(files(&dir.0), 1);
+}
+
+#[test]
 fn keeps_the_worlds_of_a_server_apart() {
     let dir = Dir::new("worlds");
     let cache = Cache::open(&dir.0, "secret", 1 << 30);

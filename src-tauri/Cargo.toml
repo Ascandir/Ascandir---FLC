@@ -1,6 +1,6 @@
 [package]
 name = "ascandir-flc"
-version = "0.2.2"
+version = "0.2.3"
 description = "Foundry Lightweight Client with a local file cache"
 authors = ["phenomen", "Ascandir"]
 license = "MIT"

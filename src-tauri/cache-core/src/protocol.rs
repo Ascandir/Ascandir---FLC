@@ -250,7 +250,7 @@ impl Cache {
             .map_err(|error| error.to_string());
         let result = stored.and_then(|()| {
             let Some(done) = upload.done else {
-                return Ok(());
+                return Ok(true);
             };
             let url = same_origin(base, &done.url).ok_or("foreign URL")?;
             kind_of(&url).ok_or("not a cacheable file")?;
@@ -268,7 +268,7 @@ impl Cache {
         if result.is_err() {
             self.abort(origin, &upload.id);
         }
-        result.map(|()| json!({}))
+        result.map(|changed| json!({ "changed": changed }))
     }
 }
 

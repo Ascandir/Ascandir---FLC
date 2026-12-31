@@ -44,6 +44,7 @@
 		return response.json();
 	}
 
+	// Returns "changed", "same" if exactly this content was stored before, or false if it can't be.
 	async function store(key, response) {
 		const type = response.headers.get("content-type") ?? "";
 		const etag = response.headers.get("etag");
@@ -78,7 +79,7 @@
 			const done = last ? { url: key, size, type, etag, modified } : undefined;
 			const meta = encodeURIComponent(JSON.stringify({ id, first, done }));
 			first = false;
-			await command("put", bytes, { "x-flc-meta": meta });
+			return command("put", bytes, { "x-flc-meta": meta });
 		};
 
 		const reader = response.body?.getReader();
@@ -95,8 +96,8 @@
 				pending = 0;
 			}
 		}
-		await send(parts, true);
-		return true;
+		const { changed } = await send(parts, true);
+		return changed ? "changed" : "same";
 	}
 
 	// Runs `task` for all items, at most `limit` at a time.
@@ -143,7 +144,9 @@
 		};
 		await each(items, limit, async ({ url, etag, modified }) => {
 			own.add(url);
-			const headers = { "x-flc-bypass": "1" };
+			// Without this the browser adds "no-cache", for which Foundry sends the whole file even if
+			// it is the same.
+			const headers = { "x-flc-bypass": "1", "Cache-Control": "max-age=0" };
 			if (etag) headers["If-None-Match"] = etag;
 			if (modified) headers["If-Modified-Since"] = modified;
 			try {
@@ -156,8 +159,9 @@
 				if (response.status === 304) fresh.push(url);
 				else if (response.status === 404 || response.status === 410) gone.push(url);
 				else if (response.status === 200) {
-					if (await store(url, response)) changed.push(url);
-					else gone.push(url);
+					const stored = await store(url, response);
+					if (stored === "changed") changed.push(url);
+					else if (!stored) gone.push(url);
 				}
 				if (fresh.length + gone.length >= 100) await report();
 			} catch {

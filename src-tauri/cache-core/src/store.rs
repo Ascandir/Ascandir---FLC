@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File};
-use std::io::Write;
+use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
@@ -420,8 +420,8 @@ impl Cache {
         let _ = fs::remove_file(self.upload_path(origin, id));
     }
 
-    /// Turns a finished upload into the stored file for `url`.
-    pub(crate) fn commit(&self, url: &Url, id: &str, mut entry: Entry) -> std::io::Result<()> {
+    /// Turns a finished upload into the stored file for `url`. Returns whether its content is new.
+    pub(crate) fn commit(&self, url: &Url, id: &str, mut entry: Entry) -> std::io::Result<bool> {
         let origin_name = origin_of(url);
         let key = key_of(url);
         let upload = self.upload_path(&origin_name, id);
@@ -429,6 +429,16 @@ impl Cache {
             let _ = fs::remove_file(&upload);
             return Err(std::io::Error::other("incomplete upload"));
         }
+
+        // Servers may send a file again that is the same, just with another date.
+        let known = {
+            let state = self.lock();
+            state.origins.get(&origin_name).and_then(|origin| {
+                let old = origin.index.entries.get(&key)?;
+                (old.size == entry.size).then(|| origin.dir.join("files").join(&old.file))
+            })
+        };
+        let changed = !known.is_some_and(|known| same_content(&known, &upload).unwrap_or(false));
 
         // A new name for every version, so a file that is being read is never replaced.
         entry.file = format!(
@@ -449,7 +459,7 @@ impl Cache {
             let _ = fs::remove_file(files.join(old.file));
         }
         self.evict(&mut state);
-        Ok(())
+        Ok(changed)
     }
 
     /// Drops the files that were not used for the longest time once the limit is exceeded.
@@ -562,6 +572,23 @@ impl Cache {
                 );
             }
         }
+    }
+}
+
+fn same_content(a: &Path, b: &Path) -> std::io::Result<bool> {
+    let mut a = BufReader::with_capacity(1 << 16, File::open(a)?);
+    let mut b = BufReader::with_capacity(1 << 16, File::open(b)?);
+    loop {
+        let (left, right) = (a.fill_buf()?, b.fill_buf()?);
+        let length = left.len().min(right.len());
+        if length == 0 {
+            return Ok(left.len() == right.len());
+        }
+        if left[..length] != right[..length] {
+            return Ok(false);
+        }
+        a.consume(length);
+        b.consume(length);
     }
 }
 
